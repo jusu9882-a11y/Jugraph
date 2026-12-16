@@ -44,5 +44,6 @@ def test_cube_primitive():
     assert cube.triangle_count == 12
     assert cube.bounds.size == Vec3(2, 2, 2)
     assert all(abs(vertex.normal.length() - 1.0) < 1e-6 for vertex in cube.vertices)
+    assert all(vertex.normal.dot(vertex.position) > 0 for vertex in cube.vertices)
     with pytest.raises(ValueError):
         Mesh.cube(0)
