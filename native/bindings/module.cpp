@@ -28,7 +28,7 @@ PYBIND11_MODULE(_native, module) {
         .def("__mul__", &jugraph::Vec2::operator*)
         .def("__rmul__", [](const jugraph::Vec2& value, float scalar) { return value * scalar; })
         .def("__truediv__", &jugraph::Vec2::operator/)
-        .def("__neg__", &jugraph::Vec2::operator-)
+        .def("__neg__", [](const jugraph::Vec2& value) { return -value; })
         .def("__eq__", &jugraph::Vec2::operator==);
 
     py::class_<jugraph::Vec3>(module, "Vec3")
@@ -47,6 +47,6 @@ PYBIND11_MODULE(_native, module) {
         .def("__mul__", &jugraph::Vec3::operator*)
         .def("__rmul__", [](const jugraph::Vec3& value, float scalar) { return value * scalar; })
         .def("__truediv__", &jugraph::Vec3::operator/)
-        .def("__neg__", &jugraph::Vec3::operator-)
+        .def("__neg__", [](const jugraph::Vec3& value) { return -value; })
         .def("__eq__", &jugraph::Vec3::operator==);
 }
