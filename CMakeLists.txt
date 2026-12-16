@@ -11,6 +11,7 @@ pybind11_add_module(_native
     native/bindings/module.cpp
     native/src/engine.cpp
     native/src/math.cpp
+    native/src/geometry.cpp
 )
 
 target_include_directories(_native PRIVATE native/include)
