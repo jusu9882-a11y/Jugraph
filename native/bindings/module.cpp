@@ -84,4 +84,28 @@ PYBIND11_MODULE(_native, module) {
         .def("normalized",&jugraph::Quaternion::normalized).def("conjugate",&jugraph::Quaternion::conjugate)
         .def("rotate",&jugraph::Quaternion::rotate)
         .def("__mul__",[](const jugraph::Quaternion&a,const jugraph::Quaternion&b){return a*b;});
+    py::class_<jugraph::AABB>(module,"AABB")
+        .def(py::init<const jugraph::Vec3&,const jugraph::Vec3&>(),py::arg("minimum"),py::arg("maximum"))
+        .def_readonly("minimum",&jugraph::AABB::minimum).def_readonly("maximum",&jugraph::AABB::maximum)
+        .def("center",&jugraph::AABB::center).def_property_readonly("size",&jugraph::AABB::size)
+        .def("contains",&jugraph::AABB::contains);
+    py::class_<jugraph::Triangle>(module,"Triangle")
+        .def(py::init<jugraph::Vec3,jugraph::Vec3,jugraph::Vec3>(),py::arg("a"),py::arg("b"),py::arg("c"))
+        .def_readwrite("a",&jugraph::Triangle::a).def_readwrite("b",&jugraph::Triangle::b).def_readwrite("c",&jugraph::Triangle::c)
+        .def("normal",&jugraph::Triangle::normal).def("area",&jugraph::Triangle::area).def("centroid",&jugraph::Triangle::centroid);
+    py::class_<jugraph::Vertex>(module,"Vertex")
+        .def(py::init<>()).def(py::init<const jugraph::Vec3&>(),py::arg("position"))
+        .def(py::init<const jugraph::Vec3&,const jugraph::Vec3&,const jugraph::Vec2&>(),py::arg("position"),py::arg("normal"),py::arg("uv"))
+        .def_readwrite("position",&jugraph::Vertex::position).def_readwrite("normal",&jugraph::Vertex::normal).def_readwrite("uv",&jugraph::Vertex::uv);
+    py::class_<jugraph::Mesh>(module,"Mesh")
+        .def(py::init<std::vector<jugraph::Vertex>,std::vector<std::uint32_t>>(),py::arg("vertices"),py::arg("indices"))
+        .def_property_readonly("vertices",&jugraph::Mesh::vertices)
+        .def_property_readonly("indices",&jugraph::Mesh::indices)
+        .def_property_readonly("vertex_count",&jugraph::Mesh::vertex_count)
+        .def_property_readonly("triangle_count",&jugraph::Mesh::triangle_count)
+        .def_property_readonly("empty",&jugraph::Mesh::empty)
+        .def("recalculate_normals",&jugraph::Mesh::recalculate_normals)
+        .def_property_readonly("bounds",&jugraph::Mesh::bounds)
+        .def_static("cube",&jugraph::Mesh::cube,py::arg("size")=1.0F);
+
 }
