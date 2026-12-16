@@ -14,7 +14,7 @@ def test_triangle_geometry():
 def test_aabb_queries_and_validation():
     bounds = AABB(Vec3(-1, -2, -3), Vec3(1, 2, 3))
     assert bounds.center() == Vec3()
-    assert bounds.size() == Vec3(2, 4, 6)
+    assert bounds.size == Vec3(2, 4, 6)
     assert bounds.contains(Vec3(1, 0, 0))
     assert not bounds.contains(Vec3(2, 0, 0))
     with pytest.raises(ValueError):
