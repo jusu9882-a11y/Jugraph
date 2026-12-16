@@ -1,6 +1,7 @@
 #include "jugraph/engine.hpp"
 #include "jugraph/math.hpp"
 #include "jugraph/geometry.hpp"
+#include "jugraph/window.hpp"
 
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -9,6 +10,17 @@ namespace py = pybind11;
 
 PYBIND11_MODULE(_native, module) {
     module.doc() = "JUGRAPH native C++ foundation";
+
+    py::class_<jugraph::Window>(module, "Window")
+        .def(py::init<int, int, std::string>(), py::arg("width"), py::arg("height"), py::arg("title") = "JUGRAPH")
+        .def("poll_events", &jugraph::Window::poll_events)
+        .def("swap_buffers", &jugraph::Window::swap_buffers)
+        .def("make_context_current", &jugraph::Window::make_context_current)
+        .def("request_close", &jugraph::Window::request_close)
+        .def_property_readonly("should_close", &jugraph::Window::should_close)
+        .def_property_readonly("size", &jugraph::Window::size)
+        .def_property_readonly("framebuffer_size", &jugraph::Window::framebuffer_size)
+        .def_property_readonly("is_open", &jugraph::Window::is_open);
     py::class_<jugraph::Engine>(module, "Engine")
         .def(py::init<>()).def("initialize", &jugraph::Engine::initialize)
         .def("shutdown", &jugraph::Engine::shutdown)
