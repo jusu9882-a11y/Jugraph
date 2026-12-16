@@ -1,7 +1,6 @@
-import math
 import pytest
 
-from jugraph import AABB, Mesh, Triangle, Vec2, Vec3, Vertex
+from jugraph import AABB, Mesh, Triangle, Vec3, Vertex
 
 
 def test_triangle_geometry():
@@ -33,9 +32,9 @@ def test_mesh_validation_normals_and_bounds():
     assert mesh.bounds.minimum == Vec3(0, 0, 0)
     assert mesh.bounds.maximum == Vec3(1, 1, 0)
     with pytest.raises(ValueError):
-        Mesh([Vertex(Vec3())], [0, 1, 2])
+        Mesh([Vertex(Vec3())], [0, 0])
     with pytest.raises(IndexError):
-        Mesh([Vertex(Vec3())], [1, 0, 0])
+        Mesh([Vertex(Vec3())], [0, 1, 2])
 
 
 def test_cube_primitive():
