@@ -19,6 +19,8 @@ struct AABB {
 
 struct Triangle {
     Vec3 a, b, c;
+    Triangle() = default;
+    Triangle(const Vec3& a_value, const Vec3& b_value, const Vec3& c_value) : a(a_value), b(b_value), c(c_value) {}
     Vec3 normal() const;
     float area() const noexcept;
     Vec3 centroid() const noexcept;
