@@ -72,14 +72,10 @@ Mesh Mesh::cube(float size) {
         {-h,-h,-h},{h,-h,-h},{h,h,-h},{-h,h,-h},
         {-h,-h,h},{h,-h,h},{h,h,h},{-h,h,h}
     };
-    const std::uint32_t faces[36] = {
-        0,2,1,0,3,2, 4,5,6,4,6,7,
-        0,1,5,0,5,4, 3,7,6,3,6,2,
-        0,4,7,0,7,3, 1,2,6,1,6,5
-    };
     // Duplicate corners per face so each cube face can have a hard normal.
+    // Each face is wound counter-clockwise when viewed from outside.
     const std::uint32_t face_corners[6][4] = {
-        {0,1,2,3},{4,5,6,7},{0,1,5,4},{3,7,6,2},{0,4,7,3},{1,2,6,5}
+        {0,3,2,1},{4,5,6,7},{0,1,5,4},{3,7,6,2},{0,4,7,3},{1,2,6,5}
     };
     std::vector<std::uint32_t> indices;
     for (const auto& face : face_corners) {
@@ -87,7 +83,6 @@ Mesh Mesh::cube(float size) {
         for (int i=0;i<4;++i) v.emplace_back(p[face[i]], Vec3{}, Vec2{});
         indices.insert(indices.end(), {base,base+1,base+2,base,base+2,base+3});
     }
-    (void)faces;
     Mesh mesh{std::move(v), std::move(indices)};
     mesh.recalculate_normals();
     return mesh;
