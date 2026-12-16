@@ -1,6 +1,6 @@
 """JUGRAPH: a Python-first 3D graphics library."""
 
-from ._native import AABB, Engine, Mat3, Mat4, Mesh, Quaternion, Triangle, Vec2, Vec3, Vec4
+from ._native import AABB, Engine, Mat3, Mat4, Mesh, Quaternion, Triangle, Vec2, Vec3, Vec4, Vertex
 
 __version__ = "0.1.0"
-__all__ = ["AABB", "Engine", "Mat3", "Mat4", "Mesh", "Quaternion", "Triangle", "Vec2", "Vec3", "Vec4", "__version__"]
+__all__ = ["AABB", "Engine", "Mat3", "Mat4", "Mesh", "Quaternion", "Triangle", "Vec2", "Vec3", "Vec4", "Vertex", "__version__"]
