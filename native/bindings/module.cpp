@@ -1,5 +1,6 @@
 #include "jugraph/engine.hpp"
 #include "jugraph/math.hpp"
+#include "jugraph/geometry.hpp"
 
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
