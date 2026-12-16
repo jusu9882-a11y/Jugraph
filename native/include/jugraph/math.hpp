@@ -95,4 +95,20 @@ private:
     std::array<float, 16> values_;
 };
 
+class Quaternion {
+public:
+    float x{0.0F}, y{0.0F}, z{0.0F}, w{1.0F};
+    Quaternion() = default;
+    Quaternion(float x_value, float y_value, float z_value, float w_value)
+        : x(x_value), y(y_value), z(z_value), w(w_value) {}
+    static Quaternion identity();
+    static Quaternion from_axis_angle(const Vec3& axis, float radians);
+    float length_squared() const noexcept;
+    float length() const noexcept;
+    Quaternion normalized() const;
+    Quaternion conjugate() const noexcept;
+    Quaternion operator*(const Quaternion& other) const noexcept;
+    Vec3 rotate(const Vec3& vector) const;
+};
+
 }  // namespace jugraph
