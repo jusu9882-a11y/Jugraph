@@ -10,6 +10,7 @@ find_package(pybind11 CONFIG REQUIRED)
 pybind11_add_module(_native
     native/bindings/module.cpp
     native/src/engine.cpp
+    native/src/math.cpp
 )
 
 target_include_directories(_native PRIVATE native/include)
