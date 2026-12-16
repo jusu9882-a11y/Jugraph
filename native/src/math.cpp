@@ -98,4 +98,33 @@ Mat4 Mat4::operator*(const Mat4& o) const noexcept {
         for(std::size_t k=0;k<4;++k) out[r*4+c]+=values_[r*4+k]*o.values_[k*4+c];
     return Mat4{out};
 }
+Quaternion Quaternion::identity() { return {}; }
+Quaternion Quaternion::from_axis_angle(const Vec3& axis, float radians) {
+    const Vec3 unit = axis.normalized();
+    const float half = radians * 0.5F;
+    const float sine = std::sin(half);
+    return Quaternion{unit.x*sine, unit.y*sine, unit.z*sine, std::cos(half)};
+}
+float Quaternion::length_squared() const noexcept { return x*x+y*y+z*z+w*w; }
+float Quaternion::length() const noexcept { return std::sqrt(length_squared()); }
+Quaternion Quaternion::normalized() const {
+    const float n=length();
+    require_nonzero(n,"Cannot normalize a zero-length Quaternion");
+    return {x/n,y/n,z/n,w/n};
+}
+Quaternion Quaternion::conjugate() const noexcept { return {-x,-y,-z,w}; }
+Quaternion Quaternion::operator*(const Quaternion& o) const noexcept {
+    return {
+        w*o.x+x*o.w+y*o.z-z*o.y,
+        w*o.y-x*o.z+y*o.w+z*o.x,
+        w*o.z+x*o.y-y*o.x+z*o.w,
+        w*o.w-x*o.x-y*o.y-z*o.z
+    };
+}
+Vec3 Quaternion::rotate(const Vec3& v) const {
+    const Quaternion q=normalized();
+    const Quaternion p{v.x,v.y,v.z,0.0F};
+    const Quaternion result=q*p*q.conjugate();
+    return {result.x,result.y,result.z};
+}
 } // namespace jugraph
