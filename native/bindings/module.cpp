@@ -74,4 +74,14 @@ PYBIND11_MODULE(_native, module) {
         .def("at",&jugraph::Mat4::at).def_property_readonly("values",&jugraph::Mat4::values)
         .def("transform",&jugraph::Mat4::transform)
         .def("__mul__",[](const jugraph::Mat4&a,const jugraph::Mat4&b){return a*b;});
+    py::class_<jugraph::Quaternion>(module,"Quaternion")
+        .def(py::init<float,float,float,float>(),py::arg("x")=0.0F,py::arg("y")=0.0F,py::arg("z")=0.0F,py::arg("w")=1.0F)
+        .def_readwrite("x",&jugraph::Quaternion::x).def_readwrite("y",&jugraph::Quaternion::y)
+        .def_readwrite("z",&jugraph::Quaternion::z).def_readwrite("w",&jugraph::Quaternion::w)
+        .def_static("identity",&jugraph::Quaternion::identity)
+        .def_static("from_axis_angle",&jugraph::Quaternion::from_axis_angle)
+        .def("length_squared",&jugraph::Quaternion::length_squared).def("length",&jugraph::Quaternion::length)
+        .def("normalized",&jugraph::Quaternion::normalized).def("conjugate",&jugraph::Quaternion::conjugate)
+        .def("rotate",&jugraph::Quaternion::rotate)
+        .def("__mul__",[](const jugraph::Quaternion&a,const jugraph::Quaternion&b){return a*b;});
 }
