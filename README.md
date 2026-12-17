@@ -72,8 +72,9 @@ renderer = jugraph.Renderer(window)
 mesh_id = renderer.upload_mesh(jugraph.Mesh.cube())
 vertex_source = """#version 330 core
 layout (location = 0) in vec3 position;
+uniform mat4 u_mvp;
 void main() {
-    gl_Position = vec4(position, 1.0);
+    gl_Position = u_mvp * vec4(position, 1.0);
 }
 """
 fragment_source = """#version 330 core
@@ -88,6 +89,9 @@ try:
         window.poll_events()
         renderer.set_viewport(0, 0, *window.framebuffer_size)
         renderer.clear(0.08, 0.10, 0.14)
+        projection = jugraph.Mat4.perspective(1.0, 1280.0 / 720.0, 0.1, 100.0)
+        view = jugraph.Mat4.translation(0.0, 0.0, -3.0)
+        renderer.set_uniform_mat4(shader_id, "u_mvp", projection * view)
         renderer.draw(mesh_id, shader_id)
         window.swap_buffers()
 finally:
