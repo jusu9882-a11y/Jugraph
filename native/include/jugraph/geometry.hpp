@@ -2,6 +2,7 @@
 
 #include "jugraph/math.hpp"
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -30,6 +31,8 @@ struct Vertex {
     Vec3 position;
     Vec3 normal;
     Vec2 uv;
+    std::array<std::uint32_t, 4> joints{};
+    Vec4 weights;
     Vertex() = default;
     explicit Vertex(const Vec3& position_value) : position(position_value) {}
     Vertex(const Vec3& position_value, const Vec3& normal_value, const Vec2& uv_value)
