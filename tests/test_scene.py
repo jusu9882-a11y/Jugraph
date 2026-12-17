@@ -206,3 +206,13 @@ def test_draw_scene_rejects_empty_model_uniform_name():
         jugraph.draw_scene(
             object(), jugraph.SceneNode(), jugraph.Camera(), 1, model_uniform_name=""
         )
+
+
+
+def test_material_and_light_reject_wrong_vector_types():
+    with pytest.raises(TypeError, match="base_color"):
+        jugraph.Material(base_color=jugraph.Vec3())
+    with pytest.raises(TypeError, match="direction and color"):
+        jugraph.DirectionalLight(direction=(0, -1, 0))
+    with pytest.raises(TypeError, match="Ambient light color"):
+        jugraph.AmbientLight(color=(1, 1, 1))
