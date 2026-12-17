@@ -181,7 +181,7 @@ The importer supports vertex positions, UVs, normals, concave simple planar poly
 
 ## glTF 2.0 mesh import
 
-The first glTF 2.0 importer milestone supports JSON `.gltf` and binary
+The glTF 2.0 importer supports JSON `.gltf` and binary
 `.glb` files. It reads external and base64-embedded buffers, buffer views,
 interleaved attributes, and triangle primitives with POSITION, NORMAL,
 TEXCOORD_0, and optional indices:
@@ -199,6 +199,28 @@ Missing normals are generated. This initial milestone does not yet apply node
 transforms or import materials, textures, skins, morph targets, animation,
 sparse accessors, or non-triangle primitive modes. Remote buffer URIs are not
 loaded.
+
+### Scene hierarchy and transforms
+
+Use `load_gltf_scene` to load the selected glTF scene as a JUGRAPH scene graph.
+Each node's `meshes` list contains the decoded primitive meshes assigned to
+that glTF node:
+
+```python
+import jugraph
+
+scene = jugraph.load_gltf_scene("assets/model.glb")
+root = scene.root
+for node in root.children:
+    print(node.name, len(node.meshes), node.world_matrix())
+```
+
+The importer supports glTF node hierarchies, translation, quaternion rotation,
+scale, and decomposable affine node matrices. Matrix transforms containing
+shear are rejected because the current Transform model is TRS-based. A node's
+primitive meshes are exposed as CPU Mesh objects; upload them with
+`Renderer.upload_mesh` before rendering. Material and texture references,
+skins, morph targets, and imported animation remain future milestones.
 
 ## Keyframe animation
 
