@@ -1,0 +1,122 @@
+import base64
+import json
+import struct
+
+import pytest
+
+from jugraph import Vec2, Vec3, load_gltf
+
+
+def _triangle_document():
+    binary = b"".join([
+        struct.pack("<9f", 0, 0, 0, 1, 0, 0, 0, 1, 0),
+        struct.pack("<9f", 0, 0, 1, 0, 0, 1, 0, 0, 1),
+        struct.pack("<6f", 0, 0, 1, 0, 0, 1),
+        struct.pack("<3H", 0, 1, 2),
+    ])
+    document = {
+        "asset": {"version": "2.0"},
+        "buffers": [{"byteLength": len(binary)}],
+        "bufferViews": [
+            {"buffer": 0, "byteOffset": 0, "byteLength": 36},
+            {"buffer": 0, "byteOffset": 36, "byteLength": 36},
+            {"buffer": 0, "byteOffset": 72, "byteLength": 24},
+            {"buffer": 0, "byteOffset": 96, "byteLength": 6},
+        ],
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
+            {"bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC3"},
+            {"bufferView": 2, "componentType": 5126, "count": 3, "type": "VEC2"},
+            {"bufferView": 3, "componentType": 5123, "count": 3, "type": "SCALAR"},
+        ],
+        "meshes": [{"primitives": [{
+            "attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2},
+            "indices": 3,
+        }]}],
+    }
+    return document, binary
+
+
+def test_load_gltf_embedded_triangle_attributes(tmp_path):
+    document, binary = _triangle_document()
+    document["buffers"][0]["uri"] = (
+        "data:application/octet-stream;base64," + base64.b64encode(binary).decode("ascii")
+    )
+    path = tmp_path / "triangle.gltf"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    meshes = load_gltf(path)
+    assert len(meshes) == 1
+    mesh = meshes[0]
+    assert mesh.vertex_count == 3
+    assert mesh.triangle_count == 1
+    assert mesh.vertices[1].position == Vec3(1, 0, 0)
+    assert mesh.vertices[2].normal == Vec3(0, 0, 1)
+    assert mesh.vertices[1].uv == Vec2(1, 0)
+
+
+def test_load_gltf_supports_glb_binary_container(tmp_path):
+    document, binary = _triangle_document()
+    json_chunk = json.dumps(document, separators=(",", ":")).encode("utf-8")
+    json_chunk += b" " * ((4 - len(json_chunk) % 4) % 4)
+    binary += b"\\0" * ((4 - len(binary) % 4) % 4)
+    document["buffers"][0]["byteLength"] = 102
+    json_chunk = json.dumps(document, separators=(",", ":")).encode("utf-8")
+    json_chunk += b" " * ((4 - len(json_chunk) % 4) % 4)
+    total_length = 12 + 8 + len(json_chunk) + 8 + len(binary)
+    glb = (
+        struct.pack("<4sII", b"glTF", 2, total_length)
+        + struct.pack("<II", len(json_chunk), 0x4E4F534A) + json_chunk
+        + struct.pack("<II", len(binary), 0x004E4942) + binary
+    )
+    path = tmp_path / "triangle.glb"
+    path.write_bytes(glb)
+    assert load_gltf(path)[0].triangle_count == 1
+
+
+def test_load_gltf_generates_normals_and_implicit_indices(tmp_path):
+    document, binary = _triangle_document()
+    document["buffers"][0]["uri"] = (
+        "data:application/octet-stream;base64," + base64.b64encode(binary[:36]).decode("ascii")
+    )
+    document["buffers"][0]["byteLength"] = 36
+    document["bufferViews"] = [document["bufferViews"][0]]
+    document["accessors"] = [document["accessors"][0]]
+    document["meshes"][0]["primitives"][0] = {"attributes": {"POSITION": 0}}
+    path = tmp_path / "implicit.gltf"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    mesh = load_gltf(path)[0]
+    assert mesh.indices == [0, 1, 2]
+    assert mesh.vertices[0].normal == Vec3(0, 0, 1)
+
+
+def test_load_gltf_rejects_invalid_index_reference(tmp_path):
+    document, binary = _triangle_document()
+    document["buffers"][0]["uri"] = (
+        "data:application/octet-stream;base64," + base64.b64encode(binary).decode("ascii")
+    )
+    document["accessors"][3]["count"] = 4
+    document["bufferViews"][3]["byteLength"] = 8
+    document["buffers"][0]["byteLength"] += 2
+    path = tmp_path / "bad-index.gltf"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_gltf(path)
+
+
+def test_load_gltf_rejects_non_triangle_mode(tmp_path):
+    document, binary = _triangle_document()
+    document["buffers"][0]["uri"] = (
+        "data:application/octet-stream;base64," + base64.b64encode(binary).decode("ascii")
+    )
+    document["meshes"][0]["primitives"][0]["mode"] = 1
+    path = tmp_path / "lines.gltf"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError, match="TRIANGLES"):
+        load_gltf(path)
+
+
+def test_load_gltf_rejects_non_v2_document(tmp_path):
+    path = tmp_path / "old.gltf"
+    path.write_text(json.dumps({"asset": {"version": "1.0"}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="glTF 2.0"):
+        load_gltf(path)
