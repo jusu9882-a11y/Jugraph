@@ -222,3 +222,39 @@ def load_gltf_scene(path, scene_index=None):
             raise ValueError(f"{source}: scene root node already has a parent")
         root.add_child(nodes[node_index])
     return GLTFScene(root=root, meshes=meshes, materials=materials)
+
+
+def upload_gltf_scene(renderer, scene):
+    """Upload every primitive mesh and assign GPU handles to its scene node.
+
+    Returns all created mesh handles. If an upload fails, previously created
+    handles are destroyed before the exception is propagated.
+    """
+    if not isinstance(scene, GLTFScene):
+        raise TypeError("scene must be a GLTFScene")
+    uploaded = []
+    stack = list(reversed(scene.root.children))
+    nodes = []
+    while stack:
+        node = stack.pop()
+        nodes.append(node)
+        stack.extend(reversed(node.children))
+    if any(node.mesh_ids for node in nodes):
+        raise RuntimeError("glTF scene already contains uploaded mesh handles")
+    try:
+        for node in nodes:
+            node.mesh_ids = []
+            for mesh in node.meshes:
+                mesh_id = renderer.upload_mesh(mesh)
+                node.mesh_ids.append(mesh_id)
+                uploaded.append(mesh_id)
+    except Exception:
+        for mesh_id in reversed(uploaded):
+            try:
+                renderer.destroy_mesh(mesh_id)
+            except Exception:
+                pass
+        for node in nodes:
+            node.mesh_ids = []
+        raise
+    return uploaded
