@@ -107,6 +107,7 @@ class SceneNode:
         self.parent: Optional[SceneNode] = None
         self.children: list[SceneNode] = []
         self.mesh_id: Optional[int] = None
+        self.mesh_ids: list = []
         self.meshes: list = []
         self.materials: list = []
         self.material: Optional[Material] = None
@@ -225,19 +226,24 @@ def draw_scene(
     drawn = 0
     while stack:
         node = stack.pop()
-        if node.mesh_id is not None:
-            if node.material is not None and not isinstance(node.material, Material):
-                raise TypeError("node.material must be a Material or None")
+        mesh_ids = list(node.mesh_ids)
+        if not mesh_ids and node.mesh_id is not None:
+            mesh_ids = [node.mesh_id]
+        if mesh_ids:
             model_matrix = node.world_matrix()
             model_view_projection = view_projection * model_matrix
-            renderer.set_uniform_mat4(shader_id, uniform_name, model_view_projection)
-            if model_uniform_name is not None:
-                renderer.set_uniform_mat4(shader_id, model_uniform_name, model_matrix)
-            if node.material is not None:
-                renderer.set_uniform_vec4(shader_id, "u_base_color", node.material.base_color)
-                renderer.set_uniform_float(shader_id, "u_roughness", node.material.roughness)
-                renderer.set_uniform_float(shader_id, "u_metallic", node.material.metallic)
-            renderer.draw(node.mesh_id, shader_id)
-            drawn += 1
+            for mesh_index, mesh_id in enumerate(mesh_ids):
+                material = node.materials[mesh_index] if mesh_index < len(node.materials) else node.material
+                if material is not None and not isinstance(material, Material):
+                    raise TypeError("node material entries must be Material values")
+                renderer.set_uniform_mat4(shader_id, uniform_name, model_view_projection)
+                if model_uniform_name is not None:
+                    renderer.set_uniform_mat4(shader_id, model_uniform_name, model_matrix)
+                if material is not None:
+                    renderer.set_uniform_vec4(shader_id, "u_base_color", material.base_color)
+                    renderer.set_uniform_float(shader_id, "u_roughness", material.roughness)
+                    renderer.set_uniform_float(shader_id, "u_metallic", material.metallic)
+                renderer.draw(mesh_id, shader_id)
+                drawn += 1
         stack.extend(reversed(node.children))
     return drawn
