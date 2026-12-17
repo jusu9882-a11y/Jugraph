@@ -1,11 +1,49 @@
 """glTF scene hierarchy import."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+import base64
 import math
 from pathlib import Path
+from urllib.parse import unquote_to_bytes
 
 from ._native import Vec3, Vec4
 from .gltf import _accessor_values, _load_buffers, _read_container, load_gltf
 from .scene import Material, SceneNode, Transform
+
+
+
+
+@dataclass(frozen=True)
+class GLTFTextureInfo:
+    """Texture reference used by a glTF material."""
+    index: int
+    tex_coord: int = 0
+
+
+@dataclass
+class GLTFImage:
+    """Decoded image payload; decoding pixels is left to a rendering backend."""
+    data: bytes
+    mime_type: str
+    name: str = ""
+
+
+@dataclass
+class GLTFTexture:
+    """Image plus the sampler settings selected by a glTF texture."""
+    image: GLTFImage
+    sampler: dict = field(default_factory=dict)
+    name: str = ""
+
+
+@dataclass
+class GLTFMaterial(Material):
+    """Metallic-roughness material factors and texture references."""
+    base_color_texture: object = None
+    metallic_roughness_texture: object = None
+    normal_texture: object = None
+    occlusion_texture: object = None
+    emissive_texture: object = None
+    emissive_factor: Vec3 = field(default_factory=Vec3)
 
 
 @dataclass
@@ -14,6 +52,8 @@ class GLTFScene:
     root: SceneNode
     meshes: list
     materials: list
+    images: list
+    textures: list
 
 
 def _quaternion_euler(q, label):
@@ -99,6 +139,72 @@ def _transform(desc, label):
     return Transform(Vec3(*translation), _quaternion_euler(rotation, label), Vec3(*scale))
 
 
+
+def _load_images(document, buffers, path):
+    images = []
+    for image_index, descriptor in enumerate(document.get("images", [])):
+        if not isinstance(descriptor, dict):
+            raise ValueError(f"{path}: image {image_index} must be an object")
+        mime_type = descriptor.get("mimeType")
+        if "uri" in descriptor:
+            uri = descriptor["uri"]
+            if not isinstance(uri, str):
+                raise ValueError(f"{path}: image {image_index} URI must be a string")
+            if uri.startswith("data:"):
+                header, separator, payload = uri.partition(",")
+                if not separator:
+                    raise ValueError(f"{path}: image {image_index} has an invalid data URI")
+                mime_type = header[5:].split(";", 1)[0] or mime_type
+                try:
+                    data = (base64.b64decode(payload, validate=True)
+                            if ";base64" in header else unquote_to_bytes(payload))
+                except (ValueError, base64.binascii.Error) as exc:
+                    raise ValueError(f"{path}: image {image_index} data URI is invalid") from exc
+            else:
+                if "://" in uri:
+                    raise ValueError("Remote glTF image URIs are not supported")
+                try:
+                    data = (path.parent / unquote_to_bytes(uri).decode("utf-8")).read_bytes()
+                except (OSError, UnicodeDecodeError) as exc:
+                    raise OSError(f"Unable to read glTF image {uri!r}: {exc}") from exc
+        elif "bufferView" in descriptor:
+            view_index = descriptor["bufferView"]
+            views = document.get("bufferViews", [])
+            if not isinstance(view_index, int) or isinstance(view_index, bool) or not 0 <= view_index < len(views):
+                raise ValueError(f"{path}: image {image_index} has an invalid bufferView")
+            view = views[view_index]
+            buffer_index = view.get("buffer")
+            offset = view.get("byteOffset", 0)
+            length = view.get("byteLength")
+            if (not isinstance(buffer_index, int) or isinstance(buffer_index, bool)
+                    or not 0 <= buffer_index < len(buffers)
+                    or not isinstance(offset, int) or not isinstance(length, int)
+                    or offset < 0 or length < 0 or offset + length > len(buffers[buffer_index])):
+                raise ValueError(f"{path}: image {image_index} bufferView exceeds its buffer")
+            data = buffers[buffer_index][offset:offset + length]
+        else:
+            raise ValueError(f"{path}: image {image_index} needs a URI or bufferView")
+        if not isinstance(mime_type, str) or not mime_type:
+            raise ValueError(f"{path}: image {image_index} needs a MIME type")
+        images.append(GLTFImage(data=data, mime_type=mime_type, name=descriptor.get("name", "")))
+    return images
+
+
+def _texture_info(value, texture_count, label):
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError(f"{label}: texture info must be an object")
+    index = value.get("index")
+    tex_coord = value.get("texCoord", 0)
+    if (not isinstance(index, int) or isinstance(index, bool)
+            or index < 0 or index >= texture_count):
+        raise ValueError(f"{label}: texture index is out of range")
+    if not isinstance(tex_coord, int) or isinstance(tex_coord, bool) or tex_coord < 0:
+        raise ValueError(f"{label}: texCoord must be a non-negative integer")
+    return GLTFTextureInfo(index, tex_coord)
+
+
 def load_gltf_scene(path, scene_index=None):
     """Load the selected glTF scene; each node exposes its primitive meshes."""
     source = Path(path)
@@ -115,6 +221,27 @@ def load_gltf_scene(path, scene_index=None):
 
     meshes = load_gltf(source)
     buffers = _load_buffers(document, source, binary)
+    images = _load_images(document, buffers, source)
+    textures = []
+    sampler_descriptors = document.get("samplers", [])
+    if not isinstance(sampler_descriptors, list):
+        raise ValueError(f"{source}: samplers must be an array")
+    for texture_index, texture_desc in enumerate(document.get("textures", [])):
+        if not isinstance(texture_desc, dict):
+            raise ValueError(f"{source}: texture {texture_index} must be an object")
+        image_index = texture_desc.get("source")
+        if (not isinstance(image_index, int) or isinstance(image_index, bool)
+                or image_index < 0 or image_index >= len(images)):
+            raise ValueError(f"{source}: texture {texture_index} has an invalid image source")
+        sampler_index = texture_desc.get("sampler")
+        if sampler_index is None:
+            sampler = {"wrapS": 10497, "wrapT": 10497}
+        else:
+            if (not isinstance(sampler_index, int) or isinstance(sampler_index, bool)
+                    or sampler_index < 0 or sampler_index >= len(sampler_descriptors)):
+                raise ValueError(f"{source}: texture {texture_index} has an invalid sampler")
+            sampler = dict(sampler_descriptors[sampler_index])
+        textures.append(GLTFTexture(images[image_index], sampler, texture_desc.get("name", "")))
     materials = []
     for material_index, material_desc in enumerate(document.get("materials", [])):
         if not isinstance(material_desc, dict):
@@ -129,7 +256,21 @@ def load_gltf_scene(path, scene_index=None):
             color = [float(value) for value in color]
             roughness = float(pbr.get("roughnessFactor", 1.0))
             metallic = float(pbr.get("metallicFactor", 1.0))
-            materials.append(Material(Vec4(*color), roughness, metallic))
+            emissive = material_desc.get("emissiveFactor", [0.0, 0.0, 0.0])
+            if not isinstance(emissive, list) or len(emissive) != 3:
+                raise ValueError("emissiveFactor must have three values")
+            emissive = Vec3(*(float(value) for value in emissive))
+            if not all(math.isfinite(value) for value in (emissive.x, emissive.y, emissive.z)):
+                raise ValueError("emissiveFactor values must be finite")
+            materials.append(GLTFMaterial(
+                Vec4(*color), roughness, metallic,
+                _texture_info(pbr.get("baseColorTexture"), len(textures), f"{source}: material {material_index} baseColorTexture"),
+                _texture_info(pbr.get("metallicRoughnessTexture"), len(textures), f"{source}: material {material_index} metallicRoughnessTexture"),
+                _texture_info(material_desc.get("normalTexture"), len(textures), f"{source}: material {material_index} normalTexture"),
+                _texture_info(material_desc.get("occlusionTexture"), len(textures), f"{source}: material {material_index} occlusionTexture"),
+                _texture_info(material_desc.get("emissiveTexture"), len(textures), f"{source}: material {material_index} emissiveTexture"),
+                emissive,
+            ))
         except (TypeError, ValueError) as exc:
             raise ValueError(f"{source}: material {material_index} has invalid PBR factors: {exc}") from exc
     mesh_map, material_map, cursor = [], [], 0
@@ -229,7 +370,7 @@ def load_gltf_scene(path, scene_index=None):
         if parents[node_index] is not None:
             raise ValueError(f"{source}: scene root node already has a parent")
         root.add_child(nodes[node_index])
-    return GLTFScene(root=root, meshes=meshes, materials=materials)
+    return GLTFScene(root=root, meshes=meshes, materials=materials, images=images, textures=textures)
 
 
 def upload_gltf_scene(renderer, scene):
