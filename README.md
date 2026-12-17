@@ -108,6 +108,7 @@ The Python scene layer currently provides `Transform`, `SceneNode`, and `Camera`
 ```python
 import jugraph
 
+# Assumes window, renderer, and shader_id were created as in the renderer example.
 root = jugraph.SceneNode("root")
 model = jugraph.SceneNode(
     "cube",
