@@ -425,13 +425,14 @@ def load_gltf_scene(path, scene_index=None):
         joint_indices = skin_desc.get("joints")
         if not isinstance(joint_indices, list) or not joint_indices:
             raise ValueError(f"{label} must contain a non-empty joints array")
+        if any(not isinstance(joint_index, int) or isinstance(joint_index, bool)
+               or joint_index < 0 or joint_index >= len(nodes)
+               for joint_index in joint_indices):
+            raise ValueError(f"{label} contains an invalid joint node index")
         if len(set(joint_indices)) != len(joint_indices):
             raise ValueError(f"{label} contains duplicate joints")
         joints = []
         for joint_index in joint_indices:
-            if (not isinstance(joint_index, int) or isinstance(joint_index, bool)
-                    or joint_index < 0 or joint_index >= len(nodes)):
-                raise ValueError(f"{label} contains an invalid joint node index")
             joint = selected_nodes.get(joint_index)
             if joint is None:
                 raise ValueError(f"{label} joint {joint_index} is outside the selected scene")
