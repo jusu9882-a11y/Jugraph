@@ -270,3 +270,43 @@ def test_load_gltf_scene_does_not_misalign_empty_primitive_mapping(tmp_path):
     scene = load_gltf_scene(path)
     assert len(scene.root.children[0].meshes) == 1
     assert scene.root.children[0].meshes[0].triangle_count == 1
+
+
+def test_load_gltf_scene_imports_metallic_roughness_material(tmp_path):
+    path = _write_scene_gltf(tmp_path, [{"name": "Surface", "mesh": 0}])
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["materials"] = [{
+        "pbrMetallicRoughness": {
+            "baseColorFactor": [0.2, 0.4, 0.6, 0.8],
+            "metallicFactor": 0.75,
+            "roughnessFactor": 0.25,
+        }
+    }]
+    document["meshes"][0]["primitives"][0]["material"] = 0
+    path.write_text(json.dumps(document), encoding="utf-8")
+    scene = load_gltf_scene(path)
+    node = scene.root.children[0]
+    assert len(scene.materials) == 1
+    assert node.material is scene.materials[0]
+    assert node.material.base_color.x == pytest.approx(0.2)
+    assert node.material.base_color.w == pytest.approx(0.8)
+    assert node.material.metallic == pytest.approx(0.75)
+    assert node.material.roughness == pytest.approx(0.25)
+
+
+def test_load_gltf_scene_rejects_invalid_material_index(tmp_path):
+    path = _write_scene_gltf(tmp_path, [{"name": "Surface", "mesh": 0}])
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["meshes"][0]["primitives"][0]["material"] = 7
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid material"):
+        load_gltf_scene(path)
+
+
+def test_load_gltf_scene_uses_glTF_default_material_for_unassigned_primitive(tmp_path):
+    path = _write_scene_gltf(tmp_path, [{"name": "DefaultSurface", "mesh": 0}])
+    node = load_gltf_scene(path).root.children[0]
+    assert len(node.materials) == 1
+    assert node.materials[0].base_color.x == 1.0
+    assert node.materials[0].metallic == 1.0
+    assert node.materials[0].roughness == 1.0
