@@ -314,7 +314,9 @@ jugraph.draw_scene(
 )
 ```
 
-The built-in shader samples all five glTF texture slots and applies a simple
-directional/ambient lighting model. It is a foundation, not yet a complete
-reference implementation of the glTF physically based rendering specification.
-KHR texture transforms and compressed GPU texture formats are not implemented.
+The built-in shader samples all five glTF texture slots and uses a GGX
+metallic-roughness lighting model with directional and ambient illumination.
+It is a foundation, not yet a complete reference implementation of the glTF
+physically based rendering specification. Only `TEXCOORD_0` is supported;
+alpha blending modes, KHR texture transforms, and compressed GPU texture formats
+are not implemented.
