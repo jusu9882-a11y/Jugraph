@@ -126,7 +126,8 @@ PYBIND11_MODULE(_native, module) {
     py::class_<jugraph::Vertex>(module,"Vertex")
         .def(py::init<>()).def(py::init<const jugraph::Vec3&>(),py::arg("position"))
         .def(py::init<const jugraph::Vec3&,const jugraph::Vec3&,const jugraph::Vec2&>(),py::arg("position"),py::arg("normal"),py::arg("uv"))
-        .def_readwrite("position",&jugraph::Vertex::position).def_readwrite("normal",&jugraph::Vertex::normal).def_readwrite("uv",&jugraph::Vertex::uv);
+        .def_readwrite("position",&jugraph::Vertex::position).def_readwrite("normal",&jugraph::Vertex::normal).def_readwrite("uv",&jugraph::Vertex::uv)
+        .def_readwrite("joints",&jugraph::Vertex::joints).def_readwrite("weights",&jugraph::Vertex::weights);
     py::class_<jugraph::Mesh>(module,"Mesh")
         .def(py::init<std::vector<jugraph::Vertex>,std::vector<std::uint32_t>>(),py::arg("vertices"),py::arg("indices"))
         .def_property_readonly("vertices",&jugraph::Mesh::vertices)
