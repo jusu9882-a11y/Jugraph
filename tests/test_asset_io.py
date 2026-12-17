@@ -97,3 +97,35 @@ def test_load_obj_preserves_supplied_normals_when_generating_missing_ones(tmp_pa
     assert mesh.vertices[0].normal == Vec3(0, 1, 0)
     assert mesh.vertices[1].normal == Vec3(0, 0, 1)
     assert mesh.vertices[2].normal == Vec3(0, 0, 1)
+
+
+@pytest.mark.parametrize(
+    "face",
+    ["1 2 3 4 5 6", "6 5 4 3 2 1"],
+)
+def test_load_obj_ear_clips_concave_polygon_in_both_windings(tmp_path, face):
+    path = tmp_path / "concave.obj"
+    path.write_text(
+        "v 0 0 0\\nv 2 0 0\\nv 2 1 0\\n"
+        "v 1 1 0\\nv 1 2 0\\nv 0 2 0\\n"
+        f"f {face}\\n",
+        encoding="utf-8",
+    )
+    mesh = load_obj(path)
+    assert mesh.triangle_count == 4
+    area = 0.0
+    vertices = mesh.vertices
+    for offset in range(0, len(mesh.indices), 3):
+        a, b, c = (vertices[index].position for index in mesh.indices[offset:offset + 3])
+        area += (b - a).cross(c - a).length() * 0.5
+    assert area == pytest.approx(3.0)
+
+
+def test_load_obj_rejects_self_intersecting_polygon(tmp_path):
+    path = tmp_path / "bow-tie.obj"
+    path.write_text(
+        "v 0 0 0\\nv 2 2 0\\nv 0 2 0\\nv 2 0 0\\nf 1 2 3 4\\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="cannot triangulate|degenerate"):
+        load_obj(path)
