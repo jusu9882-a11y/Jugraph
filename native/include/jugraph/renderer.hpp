@@ -35,6 +35,7 @@ public:
     void set_uniform_vec3(std::uint32_t shader_id, const std::string& name, const Vec3& value);
     void set_uniform_vec4(std::uint32_t shader_id, const std::string& name, const Vec4& value);
     void set_uniform_float(std::uint32_t shader_id, const std::string& name, float value);
+    void set_uniform_int(std::uint32_t shader_id, const std::string& name, int value);
 
 private:
     struct Impl;
