@@ -45,6 +45,8 @@ class Material:
     metallic: float = 0.0
 
     def __post_init__(self):
+        if not isinstance(self.base_color, Vec4):
+            raise TypeError("Material base_color must be a Vec4")
         _finite_vector(
             (self.base_color.x, self.base_color.y, self.base_color.z, self.base_color.w),
             "Material color",
@@ -66,6 +68,8 @@ class DirectionalLight:
     intensity: float = 1.0
 
     def __post_init__(self):
+        if not isinstance(self.direction, Vec3) or not isinstance(self.color, Vec3):
+            raise TypeError("Directional light direction and color must be Vec3 values")
         _finite_vector((self.direction.x, self.direction.y, self.direction.z), "Light direction")
         _finite_vector((self.color.x, self.color.y, self.color.z), "Light color")
         if self.direction.length_squared() <= 1.0e-12:
@@ -84,6 +88,8 @@ class AmbientLight:
     intensity: float = 0.2
 
     def __post_init__(self):
+        if not isinstance(self.color, Vec3):
+            raise TypeError("Ambient light color must be a Vec3")
         _finite_vector((self.color.x, self.color.y, self.color.z), "Ambient color")
         self.intensity = float(self.intensity)
         if not math.isfinite(self.intensity) or self.intensity < 0.0:
