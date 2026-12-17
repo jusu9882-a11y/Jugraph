@@ -70,6 +70,18 @@ import jugraph
 window = jugraph.Window(1280, 720, "JUGRAPH")
 renderer = jugraph.Renderer(window)
 mesh_id = renderer.upload_mesh(jugraph.Mesh.cube())
+vertex_source = """#version 330 core
+layout (location = 0) in vec3 position;
+void main() {
+    gl_Position = vec4(position, 1.0);
+}
+"""
+fragment_source = """#version 330 core
+out vec4 color;
+void main() {
+    color = vec4(0.25, 0.65, 0.95, 1.0);
+}
+"""
 shader_id = renderer.create_shader(vertex_source, fragment_source)
 try:
     while not window.should_close:
