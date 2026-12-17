@@ -49,6 +49,8 @@ class Keyframe:
         ):
             if value is not None and not isinstance(value, Vec3):
                 raise TypeError("Keyframe " + label + " must be a Vec3 or None")
+            if value is not None and not all(math.isfinite(float(component)) for component in (value.x, value.y, value.z)):
+                raise ValueError("Keyframe " + label + " components must be finite")
 
 
 class AnimationTrack:
