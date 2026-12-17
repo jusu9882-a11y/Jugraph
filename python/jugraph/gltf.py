@@ -229,6 +229,6 @@ def load_gltf(path):
             mesh = Mesh(vertices, indices)
             if normals is None:
                 mesh.recalculate_normals()
-            if not mesh.empty:
+            if indices:
                 result.append(mesh)
     return result
