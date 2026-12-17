@@ -106,9 +106,9 @@ def test_load_obj_preserves_supplied_normals_when_generating_missing_ones(tmp_pa
 def test_load_obj_ear_clips_concave_polygon_in_both_windings(tmp_path, face):
     path = tmp_path / "concave.obj"
     path.write_text(
-        "v 0 0 0\\nv 2 0 0\\nv 2 1 0\\n"
-        "v 1 1 0\\nv 1 2 0\\nv 0 2 0\\n"
-        f"f {face}\\n",
+        "v 0 0 0\nv 2 0 0\nv 2 1 0\n"
+        "v 1 1 0\nv 1 2 0\nv 0 2 0\n"
+        f"f {face}\n",
         encoding="utf-8",
     )
     mesh = load_obj(path)
@@ -124,7 +124,7 @@ def test_load_obj_ear_clips_concave_polygon_in_both_windings(tmp_path, face):
 def test_load_obj_rejects_self_intersecting_polygon(tmp_path):
     path = tmp_path / "bow-tie.obj"
     path.write_text(
-        "v 0 0 0\\nv 2 2 0\\nv 0 2 0\\nv 2 0 0\\nf 1 2 3 4\\n",
+        "v 0 0 0\nv 2 2 0\nv 0 2 0\nv 2 0 0\nf 1 2 3 4\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="cannot triangulate|degenerate"):
