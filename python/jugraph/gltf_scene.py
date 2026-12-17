@@ -146,6 +146,8 @@ def _load_images(document, buffers, path):
         if not isinstance(descriptor, dict):
             raise ValueError(f"{path}: image {image_index} must be an object")
         mime_type = descriptor.get("mimeType")
+        if "uri" in descriptor and "bufferView" in descriptor:
+            raise ValueError(f"{path}: image {image_index} cannot specify both URI and bufferView")
         if "uri" in descriptor:
             uri = descriptor["uri"]
             if not isinstance(uri, str):
@@ -243,7 +245,7 @@ def load_gltf_scene(path, scene_index=None):
             raise ValueError(f"{source}: texture {texture_index} has an invalid image source")
         sampler_index = texture_desc.get("sampler")
         if sampler_index is None:
-            sampler = {"wrapS": 10497, "wrapT": 10497}
+            sampler = {"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}
         else:
             if (not isinstance(sampler_index, int) or isinstance(sampler_index, bool)
                     or sampler_index < 0 or sampler_index >= len(sampler_descriptors)):
