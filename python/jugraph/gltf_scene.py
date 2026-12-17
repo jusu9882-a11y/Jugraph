@@ -42,6 +42,8 @@ def _transform(desc, label):
             raise ValueError(f"{label}: matrix contains non-numeric values") from exc
         if not all(math.isfinite(v) for v in m):
             raise ValueError(f"{label}: matrix values must be finite")
+        if any(abs(m[i]) > 1e-6 for i in (3, 7, 11)) or abs(m[15] - 1.0) > 1e-6:
+            raise ValueError(f"{label}: matrix must be affine")
         cols = [(m[0], m[1], m[2]), (m[4], m[5], m[6]), (m[8], m[9], m[10])]
         scales = [math.sqrt(sum(v * v for v in col)) for col in cols]
         if any(v <= 1e-12 for v in scales):
@@ -94,8 +96,6 @@ def _transform(desc, label):
         raise ValueError(f"{label}: TRS contains non-numeric values") from exc
     if not all(math.isfinite(v) for v in translation + rotation + scale):
         raise ValueError(f"{label}: TRS values must be finite")
-    if any(abs(v) <= 1e-12 for v in scale):
-        raise ValueError(f"{label}: scale components must be non-zero")
     return Transform(Vec3(*translation), _quaternion_euler(rotation, label), Vec3(*scale))
 
 
@@ -109,6 +109,9 @@ def load_gltf_scene(path, scene_index=None):
     if (not isinstance(document, dict) or not isinstance(document.get("asset"), dict)
             or document["asset"].get("version") != "2.0"):
         raise ValueError(f"{source}: expected a glTF 2.0 asset document")
+    for array_name in ("buffers", "bufferViews", "accessors", "meshes", "materials", "nodes", "scenes"):
+        if array_name in document and not isinstance(document[array_name], list):
+            raise ValueError(f"{source}: {array_name} must be an array")
 
     meshes = load_gltf(source)
     buffers = _load_buffers(document, source, binary)
@@ -175,7 +178,8 @@ def load_gltf_scene(path, scene_index=None):
         node = SceneNode(name, _transform(desc, f"{source}: node {index}"))
         mesh_index = desc.get("mesh")
         if mesh_index is not None:
-            if not isinstance(mesh_index, int) or mesh_index < 0 or mesh_index >= len(mesh_map):
+            if (not isinstance(mesh_index, int) or isinstance(mesh_index, bool)
+                    or mesh_index < 0 or mesh_index >= len(mesh_map)):
                 raise ValueError(f"{source}: node {index} has an invalid mesh index")
             node.meshes = list(mesh_map[mesh_index])
             node.materials = list(material_map[mesh_index])
@@ -189,7 +193,8 @@ def load_gltf_scene(path, scene_index=None):
         if not isinstance(children, list):
             raise ValueError(f"{source}: node {parent_index} children must be an array")
         for child_index in children:
-            if not isinstance(child_index, int) or child_index < 0 or child_index >= len(nodes):
+            if (not isinstance(child_index, int) or isinstance(child_index, bool)
+                    or child_index < 0 or child_index >= len(nodes)):
                 raise ValueError(f"{source}: node {parent_index} has an invalid child index")
             if parents[child_index] is not None:
                 raise ValueError(f"{source}: node {child_index} has multiple parents")
@@ -202,6 +207,8 @@ def load_gltf_scene(path, scene_index=None):
             scene_index = document.get("scene", 0)
         if not isinstance(scene_index, int) or scene_index < 0 or scene_index >= len(scenes):
             raise ValueError(f"{source}: selected scene index is out of range")
+        if not isinstance(scenes[scene_index], dict):
+            raise ValueError(f"{source}: selected scene must be an object")
         roots = scenes[scene_index].get("nodes", [])
         if not isinstance(roots, list):
             raise ValueError(f"{source}: scene roots must be an array")
@@ -213,7 +220,8 @@ def load_gltf_scene(path, scene_index=None):
     root = SceneNode("glTF Scene")
     selected_roots = set()
     for node_index in roots:
-        if not isinstance(node_index, int) or node_index < 0 or node_index >= len(nodes):
+        if (not isinstance(node_index, int) or isinstance(node_index, bool)
+                or node_index < 0 or node_index >= len(nodes)):
             raise ValueError(f"{source}: scene contains an invalid root node index")
         if node_index in selected_roots:
             raise ValueError(f"{source}: scene contains a duplicate root node")
