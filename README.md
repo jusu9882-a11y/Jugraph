@@ -197,8 +197,9 @@ for mesh in meshes:
 Each glTF mesh primitive is returned as a separate `jugraph.Mesh` in a list.
 Missing normals are generated. This mesh-only API does not construct the scene
 hierarchy or attach materials; use `load_gltf_scene` for those capabilities.
-Sparse accessors, textures, skins, morph targets, imported animation, and
-non-triangle primitive modes are not supported yet. Remote buffer URIs are not
+Sparse accessors, vertex joint/weight attributes, GPU skinning, morph targets, and
+non-triangle primitive modes are not supported yet. Scene-level skin skeleton
+metadata and inverse-bind matrices are imported by `load_gltf_scene`. Remote buffer URIs are not
 loaded.
 
 ### Scene hierarchy and transforms
@@ -229,7 +230,7 @@ assigns them to each node for multi-primitive rendering through
 base-color/metallic-roughness/normal/occlusion/emissive texture references are
 also exposed as GLTFImage, GLTFTexture, and GLTFTextureInfo metadata. The
 current OpenGL renderer does not yet create GPU texture objects or sample them
-in shaders. Skins, morph targets, and imported animation remain future work.
+in shaders. Skin joint hierarchies and inverse-bind matrices are imported as metadata; vertex joint/weight binding and GPU skinning remain future work. Morph targets remain future work.
 
 ## Keyframe animation
 
@@ -283,7 +284,7 @@ channels are rejected explicitly rather than silently misinterpreted.
 4. Scene and camera systems — hierarchy, transforms, camera, and renderer traversal implemented
 5. Materials and lighting
 6. Animation
-7. Asset import/export — OBJ, glTF scene/material/texture import, GPU texture upload, and initial LINEAR transform animation import implemented; skins and morph targets remain open
+7. Asset import/export — OBJ, glTF scene/material/texture import, GPU texture upload, LINEAR transform animation import, and skin skeleton metadata implemented; vertex skin weights, GPU deformation, and morph targets remain open
 8. Physics and interaction
 9. Advanced rendering
 10. Extended ecosystem
