@@ -181,6 +181,49 @@ class Camera:
         return self.projection_matrix() * self.view_matrix()
 
 
+
+def _inverse_matrix4(matrix):
+    """Invert a nonsingular 4x4 matrix using pivoted Gauss-Jordan elimination."""
+    rows = [[float(matrix.at(r, c)) for c in range(4)] +
+            [1.0 if r == c else 0.0 for c in range(4)] for r in range(4)]
+    for column in range(4):
+        pivot = max(range(column, 4), key=lambda row: abs(rows[row][column]))
+        if abs(rows[pivot][column]) <= 1e-10:
+            raise ValueError("Skinned mesh world transform must be invertible")
+        rows[column], rows[pivot] = rows[pivot], rows[column]
+        divisor = rows[column][column]
+        rows[column] = [value / divisor for value in rows[column]]
+        for row in range(4):
+            if row == column:
+                continue
+            factor = rows[row][column]
+            rows[row] = [a - factor * b for a, b in zip(rows[row], rows[column])]
+    return Mat4([rows[r][c + 4] for r in range(4) for c in range(4)])
+
+
+def _gltf_column_major_matrix(values):
+    if len(values) != 16:
+        raise ValueError("glTF inverse-bind matrix must contain 16 values")
+    return Mat4([float(values[c * 4 + r]) for r in range(4) for c in range(4)])
+
+
+def _skin_palette(mesh_node):
+    skin = getattr(mesh_node, "skin", None)
+    if skin is None:
+        return ()
+    joints = skin.joints
+    inverse_binds = skin.inverse_bind_matrices
+    if len(joints) != len(inverse_binds):
+        raise ValueError("Skin joint and inverse-bind matrix counts do not match")
+    if len(joints) > 64:
+        raise ValueError("Built-in glTF shader supports at most 64 joints per skin")
+    inverse_mesh = _inverse_matrix4(mesh_node.world_matrix())
+    return tuple(
+        inverse_mesh * joint.world_matrix() * _gltf_column_major_matrix(inverse_bind)
+        for joint, inverse_bind in zip(joints, inverse_binds)
+    )
+
+
 def draw_scene(
     renderer,
     root: SceneNode,
@@ -232,6 +275,11 @@ def draw_scene(
         if mesh_ids:
             model_matrix = node.world_matrix()
             model_view_projection = view_projection * model_matrix
+            skin_palette = _skin_palette(node)
+            renderer.set_uniform_int(shader_id, "u_skinning_enabled", int(bool(skin_palette)))
+            if skin_palette:
+                for joint_index, joint_matrix in enumerate(skin_palette):
+                    renderer.set_uniform_mat4(shader_id, f"u_joint_matrices[{joint_index}]", joint_matrix)
             for mesh_index, mesh_id in enumerate(mesh_ids):
                 material = node.materials[mesh_index] if mesh_index < len(node.materials) else node.material
                 if material is not None and not isinstance(material, Material):
