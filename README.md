@@ -6,7 +6,7 @@ JUGRAPH is a Python-first 3D graphics library backed by a native C++ core. The i
 
 ## Project status
 
-JUGRAPH has completed its initial foundation, 3D math, and geometry work. **Phase 3 is in progress.** The current renderer foundation creates and manages desktop windows with OpenGL 3.3 contexts on Windows and Linux. The renderer now exposes OpenGL viewport/clear operations, depth testing, GLSL shader compilation/linking, indexed GPU mesh upload, mesh draw calls, and Mat4 shader uniforms for model/view/projection transforms. Scene management and materials are not implemented yet.
+JUGRAPH has completed its initial foundation, 3D math, and geometry work. **Phase 3 is in progress.** The current renderer foundation creates and manages desktop windows with OpenGL 3.3 contexts on Windows and Linux. The renderer now exposes OpenGL viewport/clear operations, depth testing, GLSL shader compilation/linking, indexed GPU mesh upload, mesh draw calls, and Mat4 shader uniforms for model/view/projection transforms. A first scene graph, hierarchical transforms, and perspective camera helpers are now implemented; scene rendering integration is next.
 
 ## Development requirements
 
@@ -101,12 +101,36 @@ finally:
 
 The vertex shader must consume vertex attributes at locations 0 (position), 1 (normal), and 2 (UV). Meshes are uploaded as indexed triangle lists. Resource IDs belong to the renderer that created them.
 
+## Scene graph and camera
+
+The Python scene layer currently provides `Transform`, `SceneNode`, and `Camera`:
+
+```python
+import jugraph
+
+root = jugraph.SceneNode("root")
+model = jugraph.SceneNode(
+    "cube",
+    jugraph.Transform(position=jugraph.Vec3(1.0, 0.0, 0.0)),
+)
+root.add_child(model)
+
+camera = jugraph.Camera(
+    position=jugraph.Vec3(0.0, 0.0, 3.0),
+    target=jugraph.Vec3(),
+    aspect=16.0 / 9.0,
+)
+mvp = camera.view_projection_matrix() * model.world_matrix()
+```
+
+Transforms compose as translation × Z rotation × Y rotation × X rotation × scale. Scene nodes support reparenting and reject cycles. Camera view matrices use a right-handed look-at convention; projection matrices use a perspective frustum.
+
 ## Roadmap
 
 1. Foundation and native/Python bridge — complete
 2. 3D mathematics and geometry — complete
 3. OpenGL renderer foundations — shader, GPU mesh, depth, matrix uniform, and draw APIs implemented; validation in progress
-4. Scene and camera systems
+4. Scene and camera systems — initial hierarchy, transforms, and perspective camera implemented
 5. Materials and lighting
 6. Animation
 7. Asset import/export
