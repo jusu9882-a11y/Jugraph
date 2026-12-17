@@ -34,6 +34,7 @@ class GLTFTexture:
     image: GLTFImage
     sampler: dict = field(default_factory=dict)
     name: str = ""
+    gpu_id: object = None
 
 
 @dataclass
@@ -45,6 +46,7 @@ class GLTFMaterial(Material):
     occlusion_texture: object = None
     emissive_texture: object = None
     emissive_factor: Vec3 = field(default_factory=Vec3)
+    gpu_texture_ids: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -394,15 +396,16 @@ def load_gltf_scene(path, scene_index=None):
 
 
 def upload_gltf_scene(renderer, scene):
-    """Upload every primitive mesh and assign GPU handles to its scene node.
+    """Decode and upload scene images and primitive meshes to the GPU.
 
-    Returns all created mesh handles. If an upload fails, previously created
-    handles are destroyed before the exception is propagated.
+    Returns created mesh handles. Texture handles are stored on GLTFTexture
+    objects and referenced materials for use by draw_scene.
     """
     if not isinstance(scene, GLTFScene):
         raise TypeError("scene must be a GLTFScene")
     uploaded = []
-    stack = list(reversed(scene.root.children))
+    uploaded_textures = []
+    stack = [scene.root]
     nodes = []
     while stack:
         node = stack.pop()
@@ -411,6 +414,31 @@ def upload_gltf_scene(renderer, scene):
     if any(node.mesh_ids for node in nodes):
         raise RuntimeError("glTF scene already contains uploaded mesh handles")
     try:
+        from io import BytesIO
+        from PIL import Image
+
+        for texture in scene.textures:
+            with Image.open(BytesIO(texture.image.data)) as source_image:
+                rgba = source_image.convert("RGBA")
+                width, height = rgba.size
+                pixels = list(rgba.tobytes())
+            texture.gpu_id = renderer.upload_texture(width, height, 4, pixels)
+            uploaded_textures.append(texture.gpu_id)
+
+        for material in scene.materials:
+            material.gpu_texture_ids = {}
+            texture_slots = (
+                ("base_color", material.base_color_texture),
+                ("metallic_roughness", material.metallic_roughness_texture),
+                ("normal", material.normal_texture),
+                ("occlusion", material.occlusion_texture),
+                ("emissive", material.emissive_texture),
+            )
+            for slot, info in texture_slots:
+                if info is not None:
+                    texture_id = scene.textures[info.index].gpu_id
+                    material.gpu_texture_ids[slot] = texture_id
+
         for node in nodes:
             node.mesh_ids = []
             for mesh in node.meshes:
@@ -423,6 +451,15 @@ def upload_gltf_scene(renderer, scene):
                 renderer.destroy_mesh(mesh_id)
             except Exception:
                 pass
+        for texture_id in reversed(uploaded_textures):
+            try:
+                renderer.destroy_texture(texture_id)
+            except Exception:
+                pass
+        for texture in scene.textures:
+            texture.gpu_id = None
+        for material in scene.materials:
+            material.gpu_texture_ids = {}
         for node in nodes:
             node.mesh_ids = []
         raise
