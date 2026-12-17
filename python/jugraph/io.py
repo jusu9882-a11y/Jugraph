@@ -48,6 +48,7 @@ def load_obj(path):
     indices = []
     vertex_map = {}
     needs_normals = False
+    missing_normal_vertices = []
 
     for line_number, raw_line in enumerate(lines, 1):
         line = raw_line.partition("#")[0].strip()
@@ -93,6 +94,7 @@ def load_obj(path):
                     vertex_index = len(vertices)
                     vertex_map[key] = vertex_index
                     vertices.append(Vertex(position, normal, uv))
+                    missing_normal_vertices.append(n_index is None)
                 face.append(vertex_index)
             for offset in range(1, len(face) - 1):
                 indices.extend((face[0], face[offset], face[offset + 1]))
@@ -102,6 +104,12 @@ def load_obj(path):
     mesh = Mesh(vertices, indices)
     if needs_normals:
         mesh.recalculate_normals()
+        recalculated_vertices = mesh.vertices
+        original_vertices = vertices
+        for index, missing in enumerate(missing_normal_vertices):
+            if missing:
+                original_vertices[index].normal = recalculated_vertices[index].normal
+        mesh = Mesh(original_vertices, indices)
     return mesh
 
 
