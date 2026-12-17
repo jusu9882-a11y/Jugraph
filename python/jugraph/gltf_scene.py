@@ -411,8 +411,8 @@ def upload_gltf_scene(renderer, scene):
         node = stack.pop()
         nodes.append(node)
         stack.extend(reversed(node.children))
-    if any(node.mesh_ids for node in nodes):
-        raise RuntimeError("glTF scene already contains uploaded mesh handles")
+    if any(node.mesh_ids for node in nodes) or any(texture.gpu_id is not None for texture in scene.textures):
+        raise RuntimeError("glTF scene already contains uploaded GPU resources")
     try:
         from io import BytesIO
         from PIL import Image
@@ -422,7 +422,12 @@ def upload_gltf_scene(renderer, scene):
                 rgba = source_image.convert("RGBA")
                 width, height = rgba.size
                 pixels = list(rgba.tobytes())
-            texture.gpu_id = renderer.upload_texture(width, height, 4, pixels)
+            sampler = texture.sampler
+            texture.gpu_id = renderer.upload_texture(
+                width, height, 4, pixels,
+                sampler.get("minFilter", 9987), sampler.get("magFilter", 9729),
+                sampler.get("wrapS", 10497), sampler.get("wrapT", 10497),
+            )
             uploaded_textures.append(texture.gpu_id)
 
         for material in scene.materials:
