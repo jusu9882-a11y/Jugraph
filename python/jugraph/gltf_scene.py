@@ -3,9 +3,9 @@ from dataclasses import dataclass
 import math
 from pathlib import Path
 
-from ._native import Vec3
+from ._native import Vec3, Vec4
 from .gltf import _accessor_values, _load_buffers, _read_container, load_gltf
-from .scene import SceneNode, Transform
+from .scene import Material, SceneNode, Transform
 
 
 @dataclass
@@ -13,6 +13,7 @@ class GLTFScene:
     """Selected scene hierarchy and decoded primitive meshes."""
     root: SceneNode
     meshes: list
+    materials: list
 
 
 def _quaternion_euler(q, label):
@@ -111,9 +112,26 @@ def load_gltf_scene(path, scene_index=None):
 
     meshes = load_gltf(source)
     buffers = _load_buffers(document, source, binary)
-    mesh_map, cursor = [], 0
+    materials = []
+    for material_index, material_desc in enumerate(document.get("materials", [])):
+        if not isinstance(material_desc, dict):
+            raise ValueError(f"{source}: material {material_index} must be an object")
+        pbr = material_desc.get("pbrMetallicRoughness", {})
+        if not isinstance(pbr, dict):
+            raise ValueError(f"{source}: material {material_index} PBR data must be an object")
+        color = pbr.get("baseColorFactor", [1.0, 1.0, 1.0, 1.0])
+        if not isinstance(color, list) or len(color) != 4:
+            raise ValueError(f"{source}: material {material_index} baseColorFactor must have four values")
+        try:
+            color = [float(value) for value in color]
+            roughness = float(pbr.get("roughnessFactor", 1.0))
+            metallic = float(pbr.get("metallicFactor", 1.0))
+            materials.append(Material(Vec4(*color), roughness, metallic))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{source}: material {material_index} has invalid PBR factors: {exc}") from exc
+    mesh_map, material_map, cursor = [], [], 0
     for mesh_index, mesh_desc in enumerate(document.get("meshes", [])):
-        primitive_meshes = []
+        primitive_meshes, primitive_materials = [], []
         for primitive_index, primitive in enumerate(mesh_desc.get("primitives", [])):
             attrs = primitive.get("attributes", {})
             if "POSITION" not in attrs:
@@ -129,12 +147,22 @@ def load_gltf_scene(path, scene_index=None):
                     f"{source}: mesh {mesh_index}, primitive {primitive_index}",
                 )
                 has_indices = bool(index_values)
+            material_index = primitive.get("material")
+            if material_index is None:
+                primitive_material = Material(Vec4(1.0, 1.0, 1.0, 1.0), 1.0, 1.0)
+            else:
+                if (not isinstance(material_index, int) or material_index < 0
+                        or material_index >= len(materials)):
+                    raise ValueError(f"{source}: mesh {mesh_index} primitive {primitive_index} has an invalid material")
+                primitive_material = materials[material_index]
             if positions and has_indices:
                 if cursor >= len(meshes):
                     raise ValueError(f"{source}: decoded mesh mapping is inconsistent")
                 primitive_meshes.append(meshes[cursor])
+                primitive_materials.append(primitive_material)
                 cursor += 1
         mesh_map.append(primitive_meshes)
+        material_map.append(primitive_materials)
 
     descriptors = document.get("nodes", [])
     nodes, parents = [], [None] * len(descriptors)
@@ -150,6 +178,9 @@ def load_gltf_scene(path, scene_index=None):
             if not isinstance(mesh_index, int) or mesh_index < 0 or mesh_index >= len(mesh_map):
                 raise ValueError(f"{source}: node {index} has an invalid mesh index")
             node.meshes = list(mesh_map[mesh_index])
+            node.materials = list(material_map[mesh_index])
+            if len(node.materials) == 1:
+                node.material = node.materials[0]
             node.gltf_mesh_index = mesh_index
         nodes.append(node)
 
@@ -190,4 +221,4 @@ def load_gltf_scene(path, scene_index=None):
         if parents[node_index] is not None:
             raise ValueError(f"{source}: scene root node already has a parent")
         root.add_child(nodes[node_index])
-    return GLTFScene(root=root, meshes=meshes)
+    return GLTFScene(root=root, meshes=meshes, materials=materials)
