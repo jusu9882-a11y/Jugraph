@@ -255,8 +255,25 @@ animator.update(delta_seconds)
 
 A track targets one scene node. Each keyframe may provide position, rotation
 (radians), scale, or any combination. Animation is currently transform-based;
-skeletal rigs, blending, animation events, and imported animation clips remain
-future work.
+skeletal rigs, blending, animation events, STEP/CUBICSPLINE interpolation, and
+quaternion-native interpolation remain future work.
+
+## glTF animation import
+
+Linear glTF translation, scale, and rotation channels can be imported into the
+scene node hierarchy and played with the existing Animator:
+
+```python
+scene = jugraph.load_gltf_scene("assets/character.gltf")
+clips = jugraph.load_gltf_animations("assets/character.gltf", scene)
+animator = jugraph.Animator(clips[0], loop=True)
+animator.play()
+animator.update(delta_seconds)
+```
+
+The importer currently handles LINEAR channels and converts glTF rotation
+quaternions to the runtime's Euler representation. STEP and CUBICSPLINE
+channels are rejected explicitly rather than silently misinterpreted.
 
 ## Roadmap
 
@@ -266,7 +283,7 @@ future work.
 4. Scene and camera systems — hierarchy, transforms, camera, and renderer traversal implemented
 5. Materials and lighting
 6. Animation
-7. Asset import/export — OBJ import/export and initial glTF 2.0 scene/material/texture metadata import implemented; full material texture rendering and animation import remain open
+7. Asset import/export — OBJ, glTF scene/material/texture import, GPU texture upload, and initial LINEAR transform animation import implemented; skins and morph targets remain open
 8. Physics and interaction
 9. Advanced rendering
 10. Extended ecosystem
