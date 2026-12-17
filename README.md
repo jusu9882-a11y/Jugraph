@@ -178,6 +178,28 @@ jugraph.save_obj(mesh, "build/model-copy.obj")
 
 The importer supports vertex positions, UVs, normals, concave simple planar polygon triangulation (ear clipping), and positive/negative face indices. It splits vertices where OBJ position/UV/normal combinations differ, preserves supplied normals, and generates normals only where absent. Self-intersecting and degenerate polygons are rejected. The exporter writes positions, UVs, normals, and triangle faces. OBJ material libraries (MTL), textures, skeletal animation, and other formats are not yet imported.
 
+
+## glTF 2.0 mesh import
+
+The first glTF 2.0 importer milestone supports JSON `.gltf` and binary
+`.glb` files. It reads external and base64-embedded buffers, buffer views,
+interleaved attributes, and triangle primitives with POSITION, NORMAL,
+TEXCOORD_0, and optional indices:
+
+```python
+import jugraph
+
+meshes = jugraph.load_gltf("assets/model.glb")
+for mesh in meshes:
+    print(mesh.vertex_count, mesh.triangle_count)
+```
+
+Each glTF mesh primitive is returned as a separate `jugraph.Mesh` in a list.
+Missing normals are generated. This initial milestone does not yet apply node
+transforms or import materials, textures, skins, morph targets, animation,
+sparse accessors, or non-triangle primitive modes. Remote buffer URIs are not
+loaded.
+
 ## Keyframe animation
 
 The initial animation layer supports transform keyframes on scene nodes,
