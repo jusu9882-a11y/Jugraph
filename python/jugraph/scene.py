@@ -220,13 +220,6 @@ def draw_scene(
     if ambient_light is not None:
         renderer.set_uniform_vec3(shader_id, "u_ambient_color", ambient_light.color)
         renderer.set_uniform_float(shader_id, "u_ambient_intensity", ambient_light.intensity)
-    if directional_light is None:
-        renderer.set_uniform_vec3(shader_id, "u_light_direction", Vec3(-0.5, -1.0, -0.3).normalized())
-        renderer.set_uniform_vec3(shader_id, "u_light_color", Vec3(1.0, 1.0, 1.0))
-        renderer.set_uniform_float(shader_id, "u_light_intensity", 0.8)
-    if ambient_light is None:
-        renderer.set_uniform_vec3(shader_id, "u_ambient_color", Vec3(1.0, 1.0, 1.0))
-        renderer.set_uniform_float(shader_id, "u_ambient_intensity", 0.2)
 
     view_projection = camera.view_projection_matrix()
     stack = [root]
@@ -256,6 +249,13 @@ def draw_scene(
                 if model_uniform_name is not None:
                     renderer.set_uniform_mat4(shader_id, model_uniform_name, model_matrix)
                 if material is not None:
+                    if directional_light is None:
+                        renderer.set_uniform_vec3(shader_id, "u_light_direction", Vec3(-0.5, -1.0, -0.3).normalized())
+                        renderer.set_uniform_vec3(shader_id, "u_light_color", Vec3(1.0, 1.0, 1.0))
+                        renderer.set_uniform_float(shader_id, "u_light_intensity", 0.8)
+                    if ambient_light is None:
+                        renderer.set_uniform_vec3(shader_id, "u_ambient_color", Vec3(1.0, 1.0, 1.0))
+                        renderer.set_uniform_float(shader_id, "u_ambient_intensity", 0.2)
                     renderer.set_uniform_vec3(shader_id, "u_camera_position", camera.position)
                     renderer.set_uniform_vec4(shader_id, "u_base_color", material.base_color)
                     renderer.set_uniform_float(shader_id, "u_roughness", material.roughness)
