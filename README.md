@@ -6,7 +6,7 @@ JUGRAPH is a Python-first 3D graphics library backed by a native C++ core. The i
 
 ## Project status
 
-JUGRAPH has completed its initial foundation, 3D math, and geometry work. **Phase 3 is in progress.** The current renderer foundation creates and manages desktop windows with OpenGL 3.3 contexts on Windows and Linux. GPU buffers, shader compilation, draw calls, scene management, and materials are not implemented yet.
+JUGRAPH has completed its initial foundation, 3D math, and geometry work. **Phase 3 is in progress.** The current renderer foundation creates and manages desktop windows with OpenGL 3.3 contexts on Windows and Linux. The renderer now exposes OpenGL viewport/clear operations, GLSL shader compilation/linking, indexed GPU mesh upload, and mesh draw calls. Scene management and materials are not implemented yet.
 
 ## Development requirements
 
@@ -60,11 +60,36 @@ finally:
 
 The current API also exposes `size`, `framebuffer_size`, `is_open`, `make_context_current()`, and `request_close()`. The window owns its GLFW handle and cannot be copied.
 
+## First renderer operations
+
+After creating a window, construct a renderer while that window's OpenGL context is current:
+
+```python
+import jugraph
+
+window = jugraph.Window(1280, 720, "JUGRAPH")
+renderer = jugraph.Renderer(window)
+mesh_id = renderer.upload_mesh(jugraph.Mesh.cube())
+shader_id = renderer.create_shader(vertex_source, fragment_source)
+try:
+    while not window.should_close:
+        window.poll_events()
+        renderer.set_viewport(0, 0, *window.framebuffer_size)
+        renderer.clear(0.08, 0.10, 0.14)
+        renderer.draw(mesh_id, shader_id)
+        window.swap_buffers()
+finally:
+    renderer.destroy_mesh(mesh_id)
+    renderer.destroy_shader(shader_id)
+```
+
+The vertex shader must consume vertex attributes at locations 0 (position), 1 (normal), and 2 (UV). Meshes are uploaded as indexed triangle lists. Resource IDs belong to the renderer that created them.
+
 ## Roadmap
 
 1. Foundation and native/Python bridge — complete
 2. 3D mathematics and geometry — complete
-3. OpenGL renderer foundations — in progress
+3. OpenGL renderer foundations — core shader, GPU mesh, and draw API implemented; validation in progress
 4. Scene and camera systems
 5. Materials and lighting
 6. Animation
