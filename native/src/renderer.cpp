@@ -41,6 +41,10 @@ constexpr GLenum GL_COMPILE_STATUS = 0x8B81;
 constexpr GLenum GL_LINK_STATUS = 0x8B82;
 constexpr GLenum GL_INFO_LOG_LENGTH = 0x8B84;
 constexpr GLenum GL_COLOR_BUFFER_BIT = 0x00004000;
+constexpr GLenum GL_DEPTH_BUFFER_BIT = 0x00000100;
+constexpr GLenum GL_DEPTH_TEST = 0x0B71;
+constexpr GLenum GL_LESS = 0x0201;
+constexpr GLenum GL_TRUE = 1;
 
 #define GL_FUNCTIONS(X) \
     X(void, GenVertexArrays, (GLsizei, GLuint*)) \
@@ -130,6 +134,8 @@ struct Renderer::Impl {
         if (!window.is_open()) throw std::invalid_argument("Renderer requires an open window");
         window.make_context_current();
         gl.initialize();
+        gl.Enable(GL_DEPTH_TEST);
+        gl.DepthFunc(GL_LESS);
     }
 };
 
@@ -162,7 +168,8 @@ void Renderer::set_viewport(int x, int y, int width, int height) {
 void Renderer::clear(float red, float green, float blue, float alpha) {
     impl_->window.make_context_current();
     impl_->gl.ClearColor(red, green, blue, alpha);
-    impl_->gl.Clear(GL_COLOR_BUFFER_BIT);
+    impl_->gl.ClearDepth(1.0);
+    impl_->gl.Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 }
 
 std::uint32_t Renderer::create_shader(const std::string& vertex_source, const std::string& fragment_source) {
