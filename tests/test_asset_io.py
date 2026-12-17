@@ -89,8 +89,8 @@ def test_save_obj_validates_mesh(tmp_path):
 def test_load_obj_preserves_supplied_normals_when_generating_missing_ones(tmp_path):
     path = tmp_path / "mixed-normals.obj"
     path.write_text(
-        "v 0 0 0\\nv 1 0 0\\nv 0 1 0\\"
-        "vn 0 1 0\\nf 1//1 2 3\\",
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\n"
+        "vn 0 1 0\nf 1//1 2 3\n",
         encoding="utf-8",
     )
     mesh = load_obj(path)
