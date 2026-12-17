@@ -59,8 +59,7 @@ def _read_container(path):
             if document is not None:
                 raise ValueError(f"Invalid GLB file {path}: duplicate JSON chunk")
             try:
-                document = json.loads(chunk.rstrip(b" 	
-").decode("utf-8"))
+                document = json.loads(chunk.rstrip(b" \t\r\n").decode("utf-8"))
             except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                 raise ValueError(f"Invalid GLB JSON chunk: {exc}") from exc
         elif chunk_type == _BIN_CHUNK and binary_chunk is None:
