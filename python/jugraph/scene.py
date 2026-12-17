@@ -243,6 +243,15 @@ def draw_scene(
                 material = node.materials[mesh_index] if mesh_index < len(node.materials) else node.material
                 if material is not None and not isinstance(material, Material):
                     raise TypeError("node material entries must be Material values")
+                if material is None:
+                    for flag in (
+                        "u_has_base_color_texture",
+                        "u_has_metallic_roughness_texture",
+                        "u_has_normal_texture",
+                        "u_has_occlusion_texture",
+                        "u_has_emissive_texture",
+                    ):
+                        renderer.set_uniform_int(shader_id, flag, 0)
                 renderer.set_uniform_mat4(shader_id, uniform_name, model_view_projection)
                 if model_uniform_name is not None:
                     renderer.set_uniform_mat4(shader_id, model_uniform_name, model_matrix)
