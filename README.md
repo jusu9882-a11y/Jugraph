@@ -232,7 +232,7 @@ assigns them to each node for multi-primitive rendering through
 base-color/metallic-roughness/normal/occlusion/emissive texture references are
 also exposed as GLTFImage, GLTFTexture, and GLTFTextureInfo metadata. The
 current OpenGL renderer does not yet create GPU texture objects or sample them
-in shaders. Skin joint hierarchies, inverse-bind matrices, four-influence `JOINTS_0` / `WEIGHTS_0` vertex data, and native vertex attribute upload are implemented. GPU skin deformation and morph targets remain future work.
+in shaders. Skin joint hierarchies, inverse-bind matrices, four-influence `JOINTS_0` / `WEIGHTS_0` vertex data, and native vertex attribute upload are implemented. The built-in glTF vertex shader now applies weighted joint matrices (up to 64 joints) on the GPU; `draw_scene` computes each palette as inverse(mesh world) × joint world × inverse-bind matrix. Morph targets, more than four influences, and skins exceeding 64 joints remain unsupported.
 
 ## Keyframe animation
 
