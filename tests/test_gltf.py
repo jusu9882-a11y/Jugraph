@@ -4,7 +4,7 @@ import struct
 
 import pytest
 
-from jugraph import Vec2, Vec3, load_gltf
+from jugraph import Vec2, Vec3, load_gltf, load_gltf_scene
 
 
 def _triangle_document():
@@ -142,3 +142,81 @@ def test_load_gltf_rejects_truncated_glb_header(tmp_path):
     path.write_bytes(b"glTF")
     with pytest.raises(ValueError, match="header is truncated"):
         load_gltf(path)
+
+
+def _write_scene_gltf(tmp_path, nodes, scenes=None):
+    document, binary = _triangle_document()
+    document["buffers"][0]["uri"] = (
+        "data:application/octet-stream;base64," + base64.b64encode(binary).decode("ascii")
+    )
+    document["nodes"] = nodes
+    if scenes is not None:
+        document["scenes"] = scenes
+        document["scene"] = 0
+    path = tmp_path / "scene.gltf"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    return path
+
+
+def test_load_gltf_scene_builds_hierarchy_and_attaches_meshes(tmp_path):
+    path = _write_scene_gltf(
+        tmp_path,
+        [
+            {"name": "Parent", "translation": [1, 0, 0], "children": [1]},
+            {"name": "Triangle", "translation": [0, 2, 0], "mesh": 0},
+        ],
+        [{"nodes": [0]}],
+    )
+    scene = load_gltf_scene(path)
+    parent = scene.root.children[0]
+    child = parent.children[0]
+    assert parent.name == "Parent"
+    assert child.name == "Triangle"
+    assert child.parent is parent
+    assert child.transform.position == Vec3(0, 2, 0)
+    assert len(child.meshes) == 1
+    assert scene.meshes[0].triangle_count == 1
+
+
+def test_load_gltf_scene_converts_quaternion_rotation(tmp_path):
+    path = _write_scene_gltf(
+        tmp_path,
+        [{"name": "Rotated", "rotation": [0, 0, 0.7071067811865475, 0.7071067811865476]}],
+    )
+    node = load_gltf_scene(path).root.children[0]
+    assert node.transform.rotation.z == pytest.approx(1.57079632679)
+
+
+def test_load_gltf_scene_decomposes_matrix_transform(tmp_path):
+    matrix = [
+        2, 0, 0, 0,
+        0, 3, 0, 0,
+        0, 0, 4, 0,
+        5, 6, 7, 1,
+    ]
+    path = _write_scene_gltf(tmp_path, [{"name": "MatrixNode", "matrix": matrix}])
+    node = load_gltf_scene(path).root.children[0]
+    assert node.transform.position == Vec3(5, 6, 7)
+    assert node.transform.scale == Vec3(2, 3, 4)
+
+
+def test_load_gltf_scene_rejects_multiple_parents(tmp_path):
+    path = _write_scene_gltf(
+        tmp_path,
+        [{"children": [2]}, {"children": [2]}, {}],
+        [{"nodes": [0, 1]}],
+    )
+    with pytest.raises(ValueError, match="multiple parents"):
+        load_gltf_scene(path)
+
+
+def test_load_gltf_scene_rejects_shear_matrix(tmp_path):
+    matrix = [
+        1, 0, 0, 0,
+        0.5, 1, 0, 0,
+        0, 0, 1, 0,
+        0, 0, 0, 1,
+    ]
+    path = _write_scene_gltf(tmp_path, [{"matrix": matrix}])
+    with pytest.raises(ValueError, match="shear"):
+        load_gltf_scene(path)
