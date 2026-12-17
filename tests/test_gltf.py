@@ -617,3 +617,20 @@ def test_load_gltf_rejects_zero_total_vertex_skin_weight(tmp_path):
     path.write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(ValueError, match="positive total weight"):
         load_gltf(path)
+
+
+def test_load_gltf_scene_rejects_vertex_joint_outside_assigned_skin(tmp_path):
+    document, binary = _triangle_document()
+    _add_skin_attributes(
+        document, binary,
+        [(0, 1, 0, 0)] * 3,
+        [(1.0, 0.0, 0.0, 0.0)] * 3,
+    )
+    document["nodes"] = [{"name": "Joint"}, {"name": "Skinned", "mesh": 0, "skin": 0}]
+    document["scenes"] = [{"nodes": [0, 1]}]
+    document["scene"] = 0
+    document["skins"] = [{"joints": [0]}]
+    path = tmp_path / "bad-joint-reference.gltf"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError, match="references a joint outside skin"):
+        load_gltf_scene(path)
