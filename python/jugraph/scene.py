@@ -107,6 +107,7 @@ class SceneNode:
         self.parent: Optional[SceneNode] = None
         self.children: list[SceneNode] = []
         self.mesh_id: Optional[int] = None
+        self.meshes: list = []
         self.material: Optional[Material] = None
 
     def add_child(self, child: "SceneNode") -> None:
