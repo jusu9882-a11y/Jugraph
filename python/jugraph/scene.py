@@ -35,6 +35,7 @@ class SceneNode:
         self.transform = transform if transform is not None else Transform()
         self.parent: SceneNode | None = None
         self.children: list[SceneNode] = []
+        self.mesh_id: int | None = None
 
     def add_child(self, child: "SceneNode") -> None:
         if not isinstance(child, SceneNode):
@@ -103,3 +104,32 @@ class Camera:
 
     def view_projection_matrix(self) -> Mat4:
         return self.projection_matrix() * self.view_matrix()
+
+
+
+def draw_scene(renderer, root: SceneNode, camera: Camera, shader_id: int, uniform_name: str = "u_mvp") -> int:
+    """Draw uploaded meshes in a scene using each node's world transform.
+
+    Assign each renderable node a GPU mesh handle returned by
+    Renderer.upload_mesh(). Meshes are not re-uploaded during scene drawing.
+    Returns the number of nodes drawn.
+    """
+    if not isinstance(root, SceneNode):
+        raise TypeError("root must be a SceneNode")
+    if not isinstance(camera, Camera):
+        raise TypeError("camera must be a Camera")
+    if not isinstance(uniform_name, str) or not uniform_name:
+        raise ValueError("Uniform name must be a non-empty string")
+
+    view_projection = camera.view_projection_matrix()
+    stack = [root]
+    drawn = 0
+    while stack:
+        node = stack.pop()
+        if node.mesh_id is not None:
+            model_view_projection = view_projection * node.world_matrix()
+            renderer.set_uniform_mat4(shader_id, uniform_name, model_view_projection)
+            renderer.draw(node.mesh_id, shader_id)
+            drawn += 1
+        stack.extend(reversed(node.children))
+    return drawn
