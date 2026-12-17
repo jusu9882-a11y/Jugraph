@@ -77,6 +77,8 @@ def test_animation_rejects_invalid_keyframes_and_tracks():
         jugraph.Keyframe(0.0)
     with pytest.raises(TypeError, match="position"):
         jugraph.Keyframe(0.0, position=(0, 0, 0))
+    with pytest.raises(ValueError, match="finite"):
+        jugraph.Keyframe(0.0, position=jugraph.Vec3(float("nan"), 0, 0))
     with pytest.raises(ValueError, match="unique"):
         jugraph.AnimationTrack(node, [jugraph.Keyframe(1, position=jugraph.Vec3()),
                                       jugraph.Keyframe(1, scale=jugraph.Vec3(1, 1, 1))])
