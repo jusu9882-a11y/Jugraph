@@ -298,11 +298,23 @@ renderer.destroy_texture(texture_id)
 
 Texture objects are explicitly managed by the renderer and are released when
 destroyed or when the renderer is destroyed. `upload_gltf_scene(renderer, scene)`
-now decodes embedded or external glTF images with Pillow, uploads them as RGBA
-textures, and associates GPU handles with material texture slots. `draw_scene()`
-binds available base-color, metallic-roughness, normal, occlusion, and emissive
-maps to texture units 0–4 and sets sampler uniforms named `u_base_color_texture`,
-`u_metallic_roughness_texture`, `u_normal_texture`, `u_occlusion_texture`, and
-`u_emissive_texture`. The GLSL material shader must declare and sample these
-uniforms. Mipmaps, KHR texture transforms, and compressed GPU texture formats
-are not implemented yet.
+decodes embedded or external glTF images with Pillow, uploads them as RGBA
+textures, applies glTF min/mag filters and wrap modes, generates mipmaps when
+requested, and associates GPU handles with material texture slots. `draw_scene()`
+binds base-color, metallic-roughness, normal, occlusion, and emissive maps to
+texture units 0–4 and sets sampler and presence uniforms.
+
+JUGRAPH includes a starter metallic-roughness shader:
+
+```python
+shader = jugraph.create_gltf_shader(renderer)
+jugraph.draw_scene(
+    renderer, scene.root, camera, shader,
+    model_uniform_name="u_model",
+)
+```
+
+The built-in shader samples all five glTF texture slots and applies a simple
+directional/ambient lighting model. It is a foundation, not yet a complete
+reference implementation of the glTF physically based rendering specification.
+KHR texture transforms and compressed GPU texture formats are not implemented.
