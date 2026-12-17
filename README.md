@@ -6,7 +6,7 @@ JUGRAPH is a Python-first 3D graphics library backed by a native C++ core. The i
 
 ## Project status
 
-JUGRAPH has completed its initial foundation, 3D math, and geometry work. **Phase 3 is in progress.** The current renderer foundation creates and manages desktop windows with OpenGL 3.3 contexts on Windows and Linux. The renderer now exposes OpenGL viewport/clear operations, depth testing, GLSL shader compilation/linking, indexed GPU mesh upload, mesh draw calls, and Mat4 shader uniforms for model/view/projection transforms. A first scene graph, hierarchical transforms, and perspective camera helpers are now implemented; scene rendering integration is next.
+JUGRAPH has completed its initial foundation, 3D math, and geometry work. **Phase 3 is in progress.** The current renderer foundation creates and manages desktop windows with OpenGL 3.3 contexts on Windows and Linux. The renderer now exposes OpenGL viewport/clear operations, depth testing, GLSL shader compilation/linking, indexed GPU mesh upload, mesh draw calls, and Mat4 shader uniforms for model/view/projection transforms. A scene graph, hierarchical transforms, perspective cameras, and scene-to-renderer draw traversal are implemented.
 
 ## Development requirements
 
@@ -120,17 +120,17 @@ camera = jugraph.Camera(
     target=jugraph.Vec3(),
     aspect=16.0 / 9.0,
 )
-mvp = camera.view_projection_matrix() * model.world_matrix()
+drawn = jugraph.draw_scene(renderer, root, camera, shader_id)  # returns 1
 ```
 
-Transforms compose as translation × Z rotation × Y rotation × X rotation × scale. Scene nodes support reparenting and reject cycles. Camera view matrices use a right-handed look-at convention; projection matrices use a perspective frustum.
+Transforms compose as translation × Z rotation × Y rotation × X rotation × scale. Set `node.mesh_id` to a mesh handle returned by `Renderer.upload_mesh()`, then call `draw_scene(renderer, root, camera, shader_id)` each frame. The traversal updates the `u_mvp` matrix and draws each assigned mesh without re-uploading it. Scene nodes support reparenting and reject cycles. Camera view matrices use a right-handed look-at convention; projection matrices use a perspective frustum.
 
 ## Roadmap
 
 1. Foundation and native/Python bridge — complete
 2. 3D mathematics and geometry — complete
 3. OpenGL renderer foundations — shader, GPU mesh, depth, matrix uniform, and draw APIs implemented; validation in progress
-4. Scene and camera systems — initial hierarchy, transforms, and perspective camera implemented
+4. Scene and camera systems — hierarchy, transforms, camera, and renderer traversal implemented
 5. Materials and lighting
 6. Animation
 7. Asset import/export
