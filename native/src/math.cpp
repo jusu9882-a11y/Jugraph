@@ -84,6 +84,17 @@ Mat4 Mat4::perspective(float fov,float aspect,float near_p,float far_p) {
     const float f=1.0F/std::tan(fov*0.5F);
     return Mat4{{f/aspect,0,0,0,0,f,0,0,0,0,(far_p+near_p)/(near_p-far_p),(2*far_p*near_p)/(near_p-far_p),0,0,-1,0}};
 }
+Mat4 Mat4::look_at(const Vec3& eye, const Vec3& target, const Vec3& up) {
+    const Vec3 forward = (target - eye).normalized();
+    const Vec3 side = forward.cross(up).normalized();
+    const Vec3 corrected_up = side.cross(forward);
+    return Mat4{{
+        side.x, side.y, side.z, -side.dot(eye),
+        corrected_up.x, corrected_up.y, corrected_up.z, -corrected_up.dot(eye),
+        -forward.x, -forward.y, -forward.z, forward.dot(eye),
+        0, 0, 0, 1
+    }};
+}
 float Mat4::at(std::size_t r,std::size_t c) const { if(r>=4||c>=4) throw std::out_of_range("Mat4 index out of range"); return values_[r*4+c]; }
 const std::array<float,16>& Mat4::values() const noexcept { return values_; }
 Vec4 Mat4::transform(const Vec4& v) const noexcept {
