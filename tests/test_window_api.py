@@ -36,3 +36,9 @@ def test_mat4_identity_is_available_for_renderer_uniforms():
     assert identity.at(1, 1) == pytest.approx(1.0)
     assert identity.at(2, 2) == pytest.approx(1.0)
     assert identity.at(3, 3) == pytest.approx(1.0)
+
+
+def test_renderer_exposes_material_and_lighting_uniform_apis():
+    assert callable(jugraph.Renderer.set_uniform_vec3)
+    assert callable(jugraph.Renderer.set_uniform_vec4)
+    assert callable(jugraph.Renderer.set_uniform_float)
