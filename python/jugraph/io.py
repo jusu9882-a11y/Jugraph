@@ -39,8 +39,23 @@ def _triangulate_face(face, vertices, path, line_number):
         normal.z += (current.x - following.x) * (current.y + following.y)
     components = (abs(normal.x), abs(normal.y), abs(normal.z))
     dominant = components.index(max(components))
-    if max(components) <= 1e-12:
+    normal_length = normal.length()
+    if normal_length <= 1e-12:
         raise ValueError(f"{path}:{line_number}: cannot triangulate a degenerate polygon")
+
+    # OBJ polygon faces are expected to be planar. Reject warped faces instead
+    # of silently flattening them during 2D ear clipping.
+    unit_normal = normal / normal_length
+    extent = max(
+        max(point.x for point in points) - min(point.x for point in points),
+        max(point.y for point in points) - min(point.y for point in points),
+        max(point.z for point in points) - min(point.z for point in points),
+        1.0,
+    )
+    planarity_tolerance = extent * 1e-6
+    origin = points[0]
+    if any(abs((point - origin).dot(unit_normal)) > planarity_tolerance for point in points[1:]):
+        raise ValueError(f"{path}:{line_number}: polygon face is not planar")
 
     if dominant == 0:
         projected = [(point.y, point.z) for point in points]
