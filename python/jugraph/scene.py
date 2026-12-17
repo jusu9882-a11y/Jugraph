@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 import math
+from typing import Optional
 
 from ._native import Mat4, Vec3
 
@@ -28,12 +29,12 @@ class Transform:
 class SceneNode:
     """A lightweight parent/child scene-graph node."""
 
-    def __init__(self, name: str = "Node", transform: Transform | None = None):
+    def __init__(self, name: str = "Node", transform: Optional[Transform] = None):
         if not isinstance(name, str) or not name:
             raise ValueError("Scene node name must be a non-empty string")
         self.name = name
         self.transform = transform if transform is not None else Transform()
-        self.parent: SceneNode | None = None
+        self.parent: Optional[SceneNode] = None
         self.children: list[SceneNode] = []
         self.mesh_id: int | None = None
 
@@ -42,7 +43,7 @@ class SceneNode:
             raise TypeError("child must be a SceneNode")
         if child is self:
             raise ValueError("A scene node cannot parent itself")
-        ancestor: SceneNode | None = self
+        ancestor: Optional[SceneNode] = self
         while ancestor is not None:
             if ancestor is child:
                 raise ValueError("Adding this child would create a scene cycle")
@@ -70,9 +71,9 @@ class Camera:
 
     def __init__(
         self,
-        position: Vec3 | None = None,
-        target: Vec3 | None = None,
-        up: Vec3 | None = None,
+        position: Optional[Vec3] = None,
+        target: Optional[Vec3] = None,
+        up: Optional[Vec3] = None,
         fov_y_radians: float = math.radians(60.0),
         aspect: float = 16.0 / 9.0,
         near: float = 0.1,
