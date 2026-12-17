@@ -50,6 +50,19 @@ class GLTFMaterial(Material):
 
 
 @dataclass
+class GLTFSkin:
+    """A glTF skin skeleton and its inverse-bind matrices.
+
+    Matrices are retained as 16-value, column-major tuples so callers can
+    upload or convert them without losing the source glTF representation.
+    """
+    joints: list
+    inverse_bind_matrices: list
+    skeleton: object = None
+    name: str = ""
+
+
+@dataclass
 class GLTFScene:
     """Selected scene hierarchy and decoded primitive meshes."""
     root: SceneNode
@@ -57,6 +70,7 @@ class GLTFScene:
     materials: list
     images: list
     textures: list
+    skins: list = field(default_factory=list)
 
 
 def _quaternion_euler(q, label):
@@ -230,7 +244,7 @@ def load_gltf_scene(path, scene_index=None):
     if (not isinstance(document, dict) or not isinstance(document.get("asset"), dict)
             or document["asset"].get("version") != "2.0"):
         raise ValueError(f"{source}: expected a glTF 2.0 asset document")
-    for array_name in ("buffers", "bufferViews", "accessors", "meshes", "materials", "nodes", "scenes", "images", "textures", "samplers"):
+    for array_name in ("buffers", "bufferViews", "accessors", "meshes", "materials", "nodes", "scenes", "images", "textures", "samplers", "skins"):
         if array_name in document and not isinstance(document[array_name], list):
             raise ValueError(f"{source}: {array_name} must be an array")
 
@@ -395,7 +409,80 @@ def load_gltf_scene(path, scene_index=None):
         if parents[node_index] is not None:
             raise ValueError(f"{source}: scene root node already has a parent")
         root.add_child(nodes[node_index])
-    return GLTFScene(root=root, meshes=meshes, materials=materials, images=images, textures=textures)
+
+    selected_nodes = {}
+    stack = list(root.children)
+    while stack:
+        selected_node = stack.pop()
+        selected_nodes[selected_node.gltf_node_index] = selected_node
+        stack.extend(selected_node.children)
+
+    skins = []
+    for skin_index, skin_desc in enumerate(document.get("skins", [])):
+        label = f"{source}: skin {skin_index}"
+        if not isinstance(skin_desc, dict):
+            raise ValueError(f"{label} must be an object")
+        joint_indices = skin_desc.get("joints")
+        if not isinstance(joint_indices, list) or not joint_indices:
+            raise ValueError(f"{label} must contain a non-empty joints array")
+        if len(set(joint_indices)) != len(joint_indices):
+            raise ValueError(f"{label} contains duplicate joints")
+        joints = []
+        for joint_index in joint_indices:
+            if (not isinstance(joint_index, int) or isinstance(joint_index, bool)
+                    or joint_index < 0 or joint_index >= len(nodes)):
+                raise ValueError(f"{label} contains an invalid joint node index")
+            joint = selected_nodes.get(joint_index)
+            if joint is None:
+                raise ValueError(f"{label} joint {joint_index} is outside the selected scene")
+            joints.append(joint)
+        skeleton_index = skin_desc.get("skeleton")
+        skeleton = None
+        if skeleton_index is not None:
+            if (not isinstance(skeleton_index, int) or isinstance(skeleton_index, bool)
+                    or skeleton_index < 0 or skeleton_index >= len(nodes)):
+                raise ValueError(f"{label} has an invalid skeleton node")
+            skeleton = selected_nodes.get(skeleton_index)
+            if skeleton is None:
+                raise ValueError(f"{label} skeleton node is outside the selected scene")
+        inverse_index = skin_desc.get("inverseBindMatrices")
+        if inverse_index is None:
+            inverse_matrices = [
+                (1.0, 0.0, 0.0, 0.0,
+                 0.0, 1.0, 0.0, 0.0,
+                 0.0, 0.0, 1.0, 0.0,
+                 0.0, 0.0, 0.0, 1.0)
+                for _ in joints
+            ]
+        else:
+            values, component_type = _accessor_values(
+                document, buffers, inverse_index, "MAT4", label
+            )
+            if component_type != 5126 or len(values) != len(joints):
+                raise ValueError(f"{label} inverseBindMatrices must be FLOAT MAT4 data matching joints")
+            inverse_matrices = [tuple(float(value) for value in matrix) for matrix in values]
+        skin_name = skin_desc.get("name", "")
+        if not isinstance(skin_name, str):
+            raise ValueError(f"{label} name must be a string")
+        skins.append(GLTFSkin(joints, inverse_matrices, skeleton, skin_name))
+
+    for node_index, desc in enumerate(descriptors):
+        skin_index = desc.get("skin")
+        if skin_index is not None:
+            if (not isinstance(skin_index, int) or isinstance(skin_index, bool)
+                    or skin_index < 0 or skin_index >= len(skins)):
+                raise ValueError(f"{source}: node {node_index} has an invalid skin index")
+            node = selected_nodes.get(node_index)
+            if node is not None:
+                if node.gltf_mesh_index is None:
+                    raise ValueError(f"{source}: node {node_index} has a skin but no mesh")
+                node.skin = skins[skin_index]
+                node.gltf_skin_index = skin_index
+
+    return GLTFScene(
+        root=root, meshes=meshes, materials=materials, images=images,
+        textures=textures, skins=skins,
+    )
 
 
 def upload_gltf_scene(renderer, scene):
