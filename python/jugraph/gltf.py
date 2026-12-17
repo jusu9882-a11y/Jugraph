@@ -76,6 +76,8 @@ def _load_buffers(document, path, glb_binary):
         if not isinstance(byte_length, int) or byte_length < 0:
             raise ValueError(f"glTF buffer {index} has an invalid byteLength")
         uri = descriptor.get("uri")
+        if uri is not None and not isinstance(uri, str):
+            raise ValueError(f"glTF buffer {index} has an invalid URI")
         if uri is None:
             if index != 0 or glb_binary is None:
                 raise ValueError(f"glTF buffer {index} has no URI or GLB binary chunk")
@@ -91,8 +93,9 @@ def _load_buffers(document, path, glb_binary):
         else:
             if "://" in uri:
                 raise ValueError("Remote glTF buffer URIs are not supported")
+            from urllib.parse import unquote
             try:
-                data = (path.parent / uri).read_bytes()
+                data = (path.parent / unquote(uri)).read_bytes()
             except OSError as exc:
                 raise OSError(f"Unable to read glTF buffer {uri!r}: {exc}") from exc
         if len(data) < byte_length:
