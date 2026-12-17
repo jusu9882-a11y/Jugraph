@@ -22,7 +22,7 @@ class GLTFTextureInfo:
 
 @dataclass
 class GLTFImage:
-    """Decoded image payload; decoding pixels is left to a rendering backend."""
+    """Encoded image payload and MIME type, ready for backend decoding."""
     data: bytes
     mime_type: str
     name: str = ""
