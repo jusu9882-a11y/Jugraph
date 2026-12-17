@@ -216,3 +216,38 @@ def test_material_and_light_reject_wrong_vector_types():
         jugraph.DirectionalLight(direction=(0, -1, 0))
     with pytest.raises(TypeError, match="Ambient light color"):
         jugraph.AmbientLight(color=(1, 1, 1))
+
+
+def test_draw_scene_renders_all_mesh_handles_on_a_node():
+    class FakeRenderer:
+        def __init__(self):
+            self.draws = []
+            self.colors = []
+
+        def set_uniform_mat4(self, *args):
+            pass
+
+        def set_uniform_vec4(self, shader_id, name, value):
+            self.colors.append(value)
+
+        def set_uniform_float(self, *args):
+            pass
+
+        def draw(self, mesh_id, shader_id):
+            self.draws.append((mesh_id, shader_id))
+
+    root = jugraph.SceneNode("root")
+    node = jugraph.SceneNode("multi-primitive")
+    node.mesh_ids = [11, 12]
+    node.materials = [
+        jugraph.Material(jugraph.Vec4(1, 0, 0, 1)),
+        jugraph.Material(jugraph.Vec4(0, 1, 0, 1)),
+    ]
+    root.add_child(node)
+    renderer = FakeRenderer()
+    assert jugraph.draw_scene(renderer, root, jugraph.Camera(), 5) == 2
+    assert renderer.draws == [(11, 5), (12, 5)]
+    assert renderer.colors == [
+        jugraph.Vec4(1, 0, 0, 1),
+        jugraph.Vec4(0, 1, 0, 1),
+    ]
