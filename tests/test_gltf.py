@@ -91,6 +91,7 @@ def test_load_gltf_generates_normals_and_implicit_indices(tmp_path):
 
 def test_load_gltf_rejects_invalid_index_reference(tmp_path):
     document, binary = _triangle_document()
+    binary += struct.pack("<H", 3)
     document["buffers"][0]["uri"] = (
         "data:application/octet-stream;base64," + base64.b64encode(binary).decode("ascii")
     )
