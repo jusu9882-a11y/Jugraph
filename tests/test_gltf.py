@@ -268,4 +268,5 @@ def test_load_gltf_scene_does_not_misalign_empty_primitive_mapping(tmp_path):
     path = tmp_path / "empty-primitive.gltf"
     path.write_text(json.dumps(document), encoding="utf-8")
     scene = load_gltf_scene(path)
-    assert scene.root.children[0].meshes == []
+    assert len(scene.root.children[0].meshes) == 1
+    assert scene.root.children[0].meshes[0].triangle_count == 1
