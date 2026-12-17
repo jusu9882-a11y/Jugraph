@@ -4,6 +4,11 @@ GLTF_VERTEX_SHADER = """#version 330 core
 layout(location = 0) in vec3 a_position;
 layout(location = 1) in vec3 a_normal;
 layout(location = 2) in vec2 a_uv;
+layout(location = 3) in uvec4 a_joints;
+layout(location = 4) in vec4 a_weights;
+
+uniform bool u_skinning_enabled;
+uniform mat4 u_joint_matrices[64];
 
 uniform mat4 u_mvp;
 uniform mat4 u_model;
@@ -13,11 +18,21 @@ out vec3 v_world_normal;
 out vec2 v_uv;
 
 void main() {
-    vec4 world_position = u_model * vec4(a_position, 1.0);
+    mat4 skin_matrix = mat4(1.0);
+    if (u_skinning_enabled) {
+        skin_matrix = mat4(0.0);
+        skin_matrix += u_joint_matrices[a_joints.x] * a_weights.x;
+        skin_matrix += u_joint_matrices[a_joints.y] * a_weights.y;
+        skin_matrix += u_joint_matrices[a_joints.z] * a_weights.z;
+        skin_matrix += u_joint_matrices[a_joints.w] * a_weights.w;
+    }
+    vec4 skinned_position = skin_matrix * vec4(a_position, 1.0);
+    vec3 skinned_normal = mat3(skin_matrix) * a_normal;
+    vec4 world_position = u_model * skinned_position;
     v_world_position = world_position.xyz;
-    v_world_normal = mat3(transpose(inverse(u_model))) * a_normal;
+    v_world_normal = mat3(transpose(inverse(u_model))) * skinned_normal;
     v_uv = a_uv;
-    gl_Position = u_mvp * vec4(a_position, 1.0);
+    gl_Position = u_mvp * skinned_position;
 }
 """
 
