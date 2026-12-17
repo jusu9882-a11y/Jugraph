@@ -88,6 +88,7 @@ constexpr GLenum GL_TRUE = 1;
     X(void, Uniform3f, (GLint, GLfloat, GLfloat, GLfloat)) \
     X(void, Uniform4f, (GLint, GLfloat, GLfloat, GLfloat, GLfloat)) \
     X(void, Uniform1f, (GLint, GLfloat)) \
+    X(void, Uniform1i, (GLint, GLint)) \
     X(void, Enable, (GLenum)) \
     X(void, DepthFunc, (GLenum)) \
     X(void, ClearDepth, (double)) \
@@ -401,6 +402,16 @@ void Renderer::set_uniform_float(std::uint32_t shader_id, const std::string& nam
     const GLint location = impl_->gl.GetUniformLocation(shader->second, name.c_str());
     if (location < 0) throw std::invalid_argument("Shader uniform not found: " + name);
     impl_->gl.Uniform1f(location, value);
+}
+
+void Renderer::set_uniform_int(std::uint32_t shader_id, const std::string& name, int value) {
+    const auto found = impl_->shaders.find(shader_id);
+    if (found == impl_->shaders.end()) throw std::out_of_range("Unknown JUGRAPH shader id");
+    if (name.empty()) throw std::invalid_argument("Uniform name cannot be empty");
+    impl_->window.make_context_current();
+    impl_->gl.UseProgram(found->second);
+    const GLint location = impl_->gl.GetUniformLocation(found->second, name.c_str());
+    if (location >= 0) impl_->gl.Uniform1i(location, value);
 }
 
 }  // namespace jugraph
