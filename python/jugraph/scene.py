@@ -180,12 +180,15 @@ def draw_scene(
     uniform_name: str = "u_mvp",
     directional_light: Optional[DirectionalLight] = None,
     ambient_light: Optional[AmbientLight] = None,
+    model_uniform_name: Optional[str] = None,
 ) -> int:
     """Draw scene meshes and optionally upload lighting/material uniforms.
 
     Lighting uniform names are u_light_direction, u_light_color,
     u_light_intensity, u_ambient_color, and u_ambient_intensity.
     Per-node material names are u_base_color, u_roughness, and u_metallic.
+    Set model_uniform_name (for example "u_model") to upload each world model
+    matrix; GLSL can use mat3(transpose(inverse(u_model))) to transform normals.
     Returns the number of nodes drawn.
     """
     if not isinstance(root, SceneNode):
@@ -194,6 +197,8 @@ def draw_scene(
         raise TypeError("camera must be a Camera")
     if not isinstance(uniform_name, str) or not uniform_name:
         raise ValueError("Uniform name must be a non-empty string")
+    if model_uniform_name is not None and (not isinstance(model_uniform_name, str) or not model_uniform_name):
+        raise ValueError("Model uniform name must be a non-empty string or None")
     if directional_light is not None and not isinstance(directional_light, DirectionalLight):
         raise TypeError("directional_light must be a DirectionalLight or None")
     if ambient_light is not None and not isinstance(ambient_light, AmbientLight):
@@ -213,11 +218,14 @@ def draw_scene(
     while stack:
         node = stack.pop()
         if node.mesh_id is not None:
-            model_view_projection = view_projection * node.world_matrix()
+            if node.material is not None and not isinstance(node.material, Material):
+                raise TypeError("node.material must be a Material or None")
+            model_matrix = node.world_matrix()
+            model_view_projection = view_projection * model_matrix
             renderer.set_uniform_mat4(shader_id, uniform_name, model_view_projection)
+            if model_uniform_name is not None:
+                renderer.set_uniform_mat4(shader_id, model_uniform_name, model_matrix)
             if node.material is not None:
-                if not isinstance(node.material, Material):
-                    raise TypeError("node.material must be a Material or None")
                 renderer.set_uniform_vec4(shader_id, "u_base_color", node.material.base_color)
                 renderer.set_uniform_float(shader_id, "u_roughness", node.material.roughness)
                 renderer.set_uniform_float(shader_id, "u_metallic", node.material.metallic)
