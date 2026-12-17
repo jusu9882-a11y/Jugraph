@@ -215,6 +215,8 @@ def _texture_info(value, texture_count, label):
         raise ValueError(f"{label}: texture index is out of range")
     if not isinstance(tex_coord, int) or isinstance(tex_coord, bool) or tex_coord < 0:
         raise ValueError(f"{label}: texCoord must be a non-negative integer")
+    if tex_coord != 0:
+        raise ValueError(f"{label}: only TEXCOORD_0 is currently supported")
     return GLTFTextureInfo(index, tex_coord)
 
 
