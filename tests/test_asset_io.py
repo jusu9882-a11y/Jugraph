@@ -84,3 +84,16 @@ def test_save_obj_validates_mesh(tmp_path):
         save_obj(object(), tmp_path / "bad.obj")
     with pytest.raises(ValueError):
         save_obj(Mesh([], []), tmp_path / "empty.obj")
+
+
+def test_load_obj_preserves_supplied_normals_when_generating_missing_ones(tmp_path):
+    path = tmp_path / "mixed-normals.obj"
+    path.write_text(
+        "v 0 0 0\\nv 1 0 0\\nv 0 1 0\\"
+        "vn 0 1 0\\nf 1//1 2 3\\",
+        encoding="utf-8",
+    )
+    mesh = load_obj(path)
+    assert mesh.vertices[0].normal == Vec3(0, 1, 0)
+    assert mesh.vertices[1].normal == Vec3(0, 0, 1)
+    assert mesh.vertices[2].normal == Vec3(0, 0, 1)
