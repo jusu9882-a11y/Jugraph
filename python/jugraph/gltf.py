@@ -139,8 +139,11 @@ def _accessor_values(document, buffers, accessor_index, expected_type, path):
     start = view_offset + accessor_offset
     end = start if count == 0 else start + (count - 1) * stride + packed_size
     buffer = buffers[buffer_index]
-    if start < view_offset or end > view_offset + view_length or end > len(buffer):
-        raise ValueError(f"{path}: accessor {accessor_index} exceeds its bufferView")
+    declared_buffer_length = document.get("buffers", [])[buffer_index].get("byteLength", 0)
+    if (view_offset + view_length > declared_buffer_length
+            or start % component_size != 0
+            or end > view_offset + view_length or end > len(buffer)):
+        raise ValueError(f"{path}: accessor {accessor_index} exceeds or misaligns its bufferView")
     normalized = accessor.get("normalized", False)
     if normalized and component_type == 5126:
         raise ValueError(f"{path}: floating-point accessors cannot be normalized")
@@ -170,7 +173,8 @@ def load_gltf(path):
         document, glb_binary = _read_container(source)
     except OSError as exc:
         raise OSError(f"Unable to read glTF file {source}: {exc}") from exc
-    if not isinstance(document, dict) or document.get("asset", {}).get("version") != "2.0":
+    if (not isinstance(document, dict) or not isinstance(document.get("asset"), dict)
+            or document["asset"].get("version") != "2.0"):
         raise ValueError(f"{source}: expected a glTF 2.0 asset document")
     buffers = _load_buffers(document, source, glb_binary)
     result = []
