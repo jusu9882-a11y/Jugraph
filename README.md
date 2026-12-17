@@ -219,7 +219,9 @@ The importer supports glTF node hierarchies, translation, quaternion rotation,
 scale, and decomposable affine node matrices. Matrix transforms containing
 shear are rejected because the current Transform model is TRS-based. A node's
 primitive meshes are exposed as CPU Mesh objects; upload them with
-`Renderer.upload_mesh` before rendering. Material and texture references,
+`Renderer.upload_mesh` before rendering. The scene importer also reads glTF metallic-roughness material factors
+(base color, metallic, and roughness) and associates materials with each
+primitive in node.materials. Texture images/samplers, material texture bindings,
 skins, morph targets, and imported animation remain future milestones.
 
 ## Keyframe animation
