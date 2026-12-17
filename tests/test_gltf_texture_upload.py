@@ -23,10 +23,10 @@ class TextureRenderer:
         self.fail_mesh = fail_mesh
         self.calls = []
 
-    def upload_texture(self, width, height, channels, pixels):
+    def upload_texture(self, width, height, channels, pixels, min_filter=9987, mag_filter=9729, wrap_s=10497, wrap_t=10497):
         texture_id = self.next_id
         self.next_id += 1
-        self.uploaded_textures.append((texture_id, width, height, channels, pixels))
+        self.uploaded_textures.append((texture_id, width, height, channels, pixels, min_filter, mag_filter, wrap_s, wrap_t))
         return texture_id
 
     def destroy_texture(self, texture_id):
@@ -65,6 +65,7 @@ def test_upload_gltf_scene_decodes_and_uploads_texture_pixels():
     uploaded = renderer.uploaded_textures[0]
     assert uploaded[1:4] == (2, 1, 4)
     assert len(uploaded[4]) == 8
+    assert uploaded[5:] == (9987, 9729, 10497, 10497)
     assert uploaded[4][:4] == [20, 40, 60, 255]
 
 
