@@ -472,7 +472,7 @@ def test_load_gltf_scene_imports_skin_inverse_bind_matrices(tmp_path):
     document = json.loads(path.read_text(encoding="utf-8"))
     binary = base64.b64decode(document["buffers"][0]["uri"].split(",", 1)[1])
     # glTF FLOAT MAT4 accessors require 4-byte alignment.
-    binary += b"\\0" * ((4 - len(binary) % 4) % 4)
+    binary += b"\0" * ((4 - len(binary) % 4) % 4)
     inverse = (
         1, 0, 0, 0, 0, 1, 0, 0,
         0, 0, 1, 0, -2, -3, -4, 1,
