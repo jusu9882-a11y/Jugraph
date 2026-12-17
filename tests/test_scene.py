@@ -171,3 +171,38 @@ def test_draw_scene_uploads_material_and_light_uniforms():
         "u_base_color", "u_roughness", "u_metallic",
     ]
     assert renderer.calls[-1] == ("draw", (3, 9))
+
+
+
+def test_draw_scene_optionally_uploads_world_model_matrix():
+    class FakeRenderer:
+        def __init__(self):
+            self.uniforms = []
+            self.draws = []
+
+        def set_uniform_mat4(self, shader_id, name, matrix):
+            self.uniforms.append((shader_id, name, matrix))
+
+        def draw(self, mesh_id, shader_id):
+            self.draws.append((mesh_id, shader_id))
+
+    root = jugraph.SceneNode("root", jugraph.Transform(position=jugraph.Vec3(2, 0, 0)))
+    node = jugraph.SceneNode("mesh", jugraph.Transform(position=jugraph.Vec3(0, 3, 0)))
+    node.mesh_id = 5
+    root.add_child(node)
+    renderer = FakeRenderer()
+
+    assert jugraph.draw_scene(
+        renderer, root, jugraph.Camera(), 4, model_uniform_name="u_model"
+    ) == 1
+    assert [entry[1] for entry in renderer.uniforms] == ["u_mvp", "u_model"]
+    model = renderer.uniforms[1][2]
+    assert model.at(0, 3) == pytest.approx(2.0)
+    assert model.at(1, 3) == pytest.approx(3.0)
+
+
+def test_draw_scene_rejects_empty_model_uniform_name():
+    with pytest.raises(ValueError, match="Model uniform"):
+        jugraph.draw_scene(
+            object(), jugraph.SceneNode(), jugraph.Camera(), 1, model_uniform_name=""
+        )
