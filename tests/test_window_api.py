@@ -23,3 +23,16 @@ def test_window_rejects_empty_title_before_display_initialization():
 def test_renderer_type_is_exported_without_opening_a_display():
     assert hasattr(jugraph, "Renderer")
     assert callable(jugraph.Renderer)
+
+
+def test_renderer_exposes_matrix_uniform_api():
+    assert hasattr(jugraph.Renderer, "set_uniform_mat4")
+    assert callable(jugraph.Renderer.set_uniform_mat4)
+
+
+def test_mat4_identity_is_available_for_renderer_uniforms():
+    identity = jugraph.Mat4.identity()
+    assert identity.at(0, 0) == pytest.approx(1.0)
+    assert identity.at(1, 1) == pytest.approx(1.0)
+    assert identity.at(2, 2) == pytest.approx(1.0)
+    assert identity.at(3, 3) == pytest.approx(1.0)
