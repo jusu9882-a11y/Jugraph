@@ -6,7 +6,7 @@ JUGRAPH is a Python-first 3D graphics library backed by a native C++ core. The i
 
 ## Project status
 
-JUGRAPH has completed its initial foundation, 3D math, and geometry work. **Phase 3 is in progress.** The renderer foundation creates desktop windows with OpenGL 3.3 contexts on Windows and Linux. It exposes viewport/clear operations, depth testing, GLSL shader compilation/linking, indexed GPU mesh upload, draw calls, and matrix/scalar/vector uniforms. A scene graph, hierarchical transforms, perspective cameras, per-node materials, directional lights, ambient lights, and scene-to-renderer draw traversal are implemented. Material roughness and metallic values are exposed for the later physically based rendering pipeline; the initial lighting shader uses base colour and diffuse/ambient light.
+JUGRAPH has completed its initial foundation, 3D math, and geometry work. The OpenGL renderer, scene graph, camera, material/light data, and transform keyframe animation APIs are implemented. The first asset pipeline supports Wavefront OBJ mesh import/export. The renderer foundation creates desktop windows with OpenGL 3.3 contexts on Windows and Linux. It exposes viewport/clear operations, depth testing, GLSL shader compilation/linking, indexed GPU mesh upload, draw calls, and matrix/scalar/vector uniforms. A scene graph, hierarchical transforms, perspective cameras, per-node materials, directional lights, ambient lights, and scene-to-renderer draw traversal are implemented. Material roughness and metallic values are exposed for the later physically based rendering pipeline; the initial lighting shader uses base colour and diffuse/ambient light.
 
 ## Development requirements
 
@@ -163,6 +163,20 @@ void main() {
 This provides the correct normal direction under non-uniform scaling. The
 fragment shader remains responsible for its lighting equation; JUGRAPH currently
 provides the uniform data and rendering calls, not a built-in PBR shader.
+
+## Wavefront OBJ asset import and export
+
+JUGRAPH can load and save triangulated meshes in Wavefront OBJ format:
+
+```python
+import jugraph
+
+mesh = jugraph.load_obj("assets/model.obj")
+print(mesh.vertex_count, mesh.triangle_count, mesh.bounds)
+jugraph.save_obj(mesh, "build/model-copy.obj")
+```
+
+The importer supports vertex positions, UVs, normals, polygon triangulation, and positive/negative face indices. It splits vertices where OBJ position/UV/normal combinations differ, and generates face normals when normals are absent. The exporter writes positions, UVs, normals, and triangle faces. OBJ material libraries (MTL), textures, skeletal animation, and other formats are not yet imported.
 
 ## Keyframe animation
 
