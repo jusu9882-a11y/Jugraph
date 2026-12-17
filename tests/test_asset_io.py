@@ -134,7 +134,7 @@ def test_load_obj_rejects_self_intersecting_polygon(tmp_path):
 def test_load_obj_rejects_non_planar_polygon(tmp_path):
     path = tmp_path / "warped.obj"
     path.write_text(
-        "v 0 0 0\\nv 2 0 0\\nv 2 2 0.1\\nv 0 2 0\\nf 1 2 3 4\\n",
+        "v 0 0 0\nv 2 0 0\nv 2 2 0.1\nv 0 2 0\nf 1 2 3 4\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="not planar"):
