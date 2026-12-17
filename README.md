@@ -176,7 +176,7 @@ print(mesh.vertex_count, mesh.triangle_count, mesh.bounds)
 jugraph.save_obj(mesh, "build/model-copy.obj")
 ```
 
-The importer supports vertex positions, UVs, normals, polygon triangulation, and positive/negative face indices. It splits vertices where OBJ position/UV/normal combinations differ, and generates face normals when normals are absent. The exporter writes positions, UVs, normals, and triangle faces. OBJ material libraries (MTL), textures, skeletal animation, and other formats are not yet imported.
+The importer supports vertex positions, UVs, normals, concave simple planar polygon triangulation (ear clipping), and positive/negative face indices. It splits vertices where OBJ position/UV/normal combinations differ, preserves supplied normals, and generates normals only where absent. Self-intersecting and degenerate polygons are rejected. The exporter writes positions, UVs, normals, and triangle faces. OBJ material libraries (MTL), textures, skeletal animation, and other formats are not yet imported.
 
 ## Keyframe animation
 
