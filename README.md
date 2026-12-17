@@ -297,6 +297,12 @@ renderer.destroy_texture(texture_id)
 ```
 
 Texture objects are explicitly managed by the renderer and are released when
-destroyed or when the renderer is destroyed. This low-level API does not yet
-decode image files, generate mipmaps, or automatically connect glTF material
-texture references to shader samplers.
+destroyed or when the renderer is destroyed. `upload_gltf_scene(renderer, scene)`
+now decodes embedded or external glTF images with Pillow, uploads them as RGBA
+textures, and associates GPU handles with material texture slots. `draw_scene()`
+binds available base-color, metallic-roughness, normal, occlusion, and emissive
+maps to texture units 0–4 and sets sampler uniforms named `u_base_color_texture`,
+`u_metallic_roughness_texture`, `u_normal_texture`, `u_occlusion_texture`, and
+`u_emissive_texture`. The GLSL material shader must declare and sample these
+uniforms. Mipmaps, KHR texture transforms, and compressed GPU texture formats
+are not implemented yet.
