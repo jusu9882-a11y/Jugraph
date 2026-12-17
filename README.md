@@ -164,6 +164,33 @@ This provides the correct normal direction under non-uniform scaling. The
 fragment shader remains responsible for its lighting equation; JUGRAPH currently
 provides the uniform data and rendering calls, not a built-in PBR shader.
 
+## Keyframe animation
+
+The initial animation layer supports transform keyframes on scene nodes,
+linear position/scale interpolation, shortest-path Euler rotation interpolation,
+looping playback, pause, stop, and seeking:
+
+```python
+import jugraph
+
+node = jugraph.SceneNode("moving-cube")
+track = jugraph.AnimationTrack(node, [
+    jugraph.Keyframe(0.0, position=jugraph.Vec3(0, 0, 0)),
+    jugraph.Keyframe(2.0, position=jugraph.Vec3(5, 0, 0)),
+])
+clip = jugraph.AnimationClip([track])
+animator = jugraph.Animator(clip, loop=True)
+animator.play()
+
+# Call once per frame with elapsed seconds.
+animator.update(delta_seconds)
+```
+
+A track targets one scene node. Each keyframe may provide position, rotation
+(radians), scale, or any combination. Animation is currently transform-based;
+skeletal rigs, blending, animation events, and imported animation clips remain
+future work.
+
 ## Roadmap
 
 1. Foundation and native/Python bridge — complete
