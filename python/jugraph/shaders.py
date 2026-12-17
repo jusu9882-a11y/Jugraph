@@ -32,6 +32,7 @@ uniform vec4 u_base_color;
 uniform float u_roughness;
 uniform float u_metallic;
 uniform vec3 u_emissive_factor;
+uniform vec3 u_camera_position;
 uniform vec3 u_light_direction;
 uniform vec3 u_light_color;
 uniform float u_light_intensity;
@@ -94,17 +95,38 @@ void main() {
     }
 
     vec3 light_dir = normalize(-u_light_direction);
-    float diffuse_amount = max(dot(normal, light_dir), 0.0);
-    vec3 diffuse = base.rgb * (1.0 - metallic) *
-        (u_ambient_color * u_ambient_intensity * occlusion +
-         u_light_color * u_light_intensity * diffuse_amount);
+    vec3 view_dir = normalize(u_camera_position - v_world_position);
+    vec3 halfway_dir = normalize(view_dir + light_dir);
+    float n_dot_l = max(dot(normal, light_dir), 0.0);
+    float n_dot_v = max(dot(normal, view_dir), 0.001);
+    float n_dot_h = max(dot(normal, halfway_dir), 0.0);
+    float v_dot_h = max(dot(view_dir, halfway_dir), 0.0);
+
+    float alpha = roughness * roughness;
+    float alpha2 = alpha * alpha;
+    float denominator = n_dot_h * n_dot_h * (alpha2 - 1.0) + 1.0;
+    float distribution = alpha2 / max(3.14159265 * denominator * denominator, 0.001);
+    float geometry_k = (roughness + 1.0) * (roughness + 1.0) / 8.0;
+    float geometry_v = n_dot_v / (n_dot_v * (1.0 - geometry_k) + geometry_k);
+    float geometry_l = n_dot_l / (n_dot_l * (1.0 - geometry_k) + geometry_k);
+    float geometry = geometry_v * geometry_l;
+
+    vec3 f0 = mix(vec3(0.04), base.rgb, metallic);
+    vec3 fresnel = f0 + (1.0 - f0) * pow(1.0 - v_dot_h, 5.0);
+    vec3 specular = distribution * geometry * fresnel /
+        max(4.0 * n_dot_v * max(n_dot_l, 0.001), 0.001);
+    vec3 diffuse_weight = (1.0 - fresnel) * (1.0 - metallic);
+    vec3 direct = (diffuse_weight * base.rgb / 3.14159265 + specular) *
+        u_light_color * u_light_intensity * n_dot_l;
+    vec3 ambient = base.rgb * (1.0 - metallic) *
+        u_ambient_color * u_ambient_intensity * occlusion;
 
     vec3 emissive = u_emissive_factor;
     if (u_has_emissive_texture) {
         emissive *= srgb_to_linear(texture(u_emissive_texture, v_uv).rgb);
     }
 
-    vec3 color = diffuse + emissive;
+    vec3 color = direct + ambient + emissive;
     frag_color = vec4(linear_to_srgb(color), base.a);
 }
 """
