@@ -1,10 +1,15 @@
-"""Scene transforms, hierarchical nodes, and camera helpers."""
+"""Scene transforms, materials, lights, and camera helpers."""
 
 from dataclasses import dataclass, field
 import math
 from typing import Optional
 
-from ._native import Mat4, Vec3
+from ._native import Mat4, Vec3, Vec4
+
+
+def _finite_vector(values, label):
+    if not all(math.isfinite(float(value)) for value in values):
+        raise ValueError(label + " components must be finite")
 
 
 @dataclass
@@ -26,6 +31,65 @@ class Transform:
         )
 
 
+@dataclass
+class Material:
+    """Basic surface parameters consumed by a JUGRAPH-compatible shader.
+
+    roughness and metallic are normalized to [0, 1]. The initial lighting
+    example uses base_color; roughness and metallic are exposed for the
+    physically based material pipeline planned for a later renderer phase.
+    """
+
+    base_color: Vec4 = field(default_factory=lambda: Vec4(1.0, 1.0, 1.0, 1.0))
+    roughness: float = 0.5
+    metallic: float = 0.0
+
+    def __post_init__(self):
+        _finite_vector(
+            (self.base_color.x, self.base_color.y, self.base_color.z, self.base_color.w),
+            "Material color",
+        )
+        self.roughness = float(self.roughness)
+        self.metallic = float(self.metallic)
+        if not math.isfinite(self.roughness) or not 0.0 <= self.roughness <= 1.0:
+            raise ValueError("Material roughness must be between 0 and 1")
+        if not math.isfinite(self.metallic) or not 0.0 <= self.metallic <= 1.0:
+            raise ValueError("Material metallic must be between 0 and 1")
+
+
+@dataclass
+class DirectionalLight:
+    """Directional light; direction points in the direction light rays travel."""
+
+    direction: Vec3 = field(default_factory=lambda: Vec3(-0.5, -1.0, -0.3))
+    color: Vec3 = field(default_factory=lambda: Vec3(1.0, 1.0, 1.0))
+    intensity: float = 1.0
+
+    def __post_init__(self):
+        _finite_vector((self.direction.x, self.direction.y, self.direction.z), "Light direction")
+        _finite_vector((self.color.x, self.color.y, self.color.z), "Light color")
+        if self.direction.length_squared() <= 1.0e-12:
+            raise ValueError("Directional light direction must be non-zero")
+        self.direction = self.direction.normalized()
+        self.intensity = float(self.intensity)
+        if not math.isfinite(self.intensity) or self.intensity < 0.0:
+            raise ValueError("Light intensity must be finite and non-negative")
+
+
+@dataclass
+class AmbientLight:
+    """Uniform ambient illumination."""
+
+    color: Vec3 = field(default_factory=lambda: Vec3(1.0, 1.0, 1.0))
+    intensity: float = 0.2
+
+    def __post_init__(self):
+        _finite_vector((self.color.x, self.color.y, self.color.z), "Ambient color")
+        self.intensity = float(self.intensity)
+        if not math.isfinite(self.intensity) or self.intensity < 0.0:
+            raise ValueError("Ambient intensity must be finite and non-negative")
+
+
 class SceneNode:
     """A lightweight parent/child scene-graph node."""
 
@@ -36,7 +100,8 @@ class SceneNode:
         self.transform = transform if transform is not None else Transform()
         self.parent: Optional[SceneNode] = None
         self.children: list[SceneNode] = []
-        self.mesh_id: int | None = None
+        self.mesh_id: Optional[int] = None
+        self.material: Optional[Material] = None
 
     def add_child(self, child: "SceneNode") -> None:
         if not isinstance(child, SceneNode):
@@ -107,12 +172,20 @@ class Camera:
         return self.projection_matrix() * self.view_matrix()
 
 
+def draw_scene(
+    renderer,
+    root: SceneNode,
+    camera: Camera,
+    shader_id: int,
+    uniform_name: str = "u_mvp",
+    directional_light: Optional[DirectionalLight] = None,
+    ambient_light: Optional[AmbientLight] = None,
+) -> int:
+    """Draw scene meshes and optionally upload lighting/material uniforms.
 
-def draw_scene(renderer, root: SceneNode, camera: Camera, shader_id: int, uniform_name: str = "u_mvp") -> int:
-    """Draw uploaded meshes in a scene using each node's world transform.
-
-    Assign each renderable node a GPU mesh handle returned by
-    Renderer.upload_mesh(). Meshes are not re-uploaded during scene drawing.
+    Lighting uniform names are u_light_direction, u_light_color,
+    u_light_intensity, u_ambient_color, and u_ambient_intensity.
+    Per-node material names are u_base_color, u_roughness, and u_metallic.
     Returns the number of nodes drawn.
     """
     if not isinstance(root, SceneNode):
@@ -121,6 +194,18 @@ def draw_scene(renderer, root: SceneNode, camera: Camera, shader_id: int, unifor
         raise TypeError("camera must be a Camera")
     if not isinstance(uniform_name, str) or not uniform_name:
         raise ValueError("Uniform name must be a non-empty string")
+    if directional_light is not None and not isinstance(directional_light, DirectionalLight):
+        raise TypeError("directional_light must be a DirectionalLight or None")
+    if ambient_light is not None and not isinstance(ambient_light, AmbientLight):
+        raise TypeError("ambient_light must be an AmbientLight or None")
+
+    if directional_light is not None:
+        renderer.set_uniform_vec3(shader_id, "u_light_direction", directional_light.direction)
+        renderer.set_uniform_vec3(shader_id, "u_light_color", directional_light.color)
+        renderer.set_uniform_float(shader_id, "u_light_intensity", directional_light.intensity)
+    if ambient_light is not None:
+        renderer.set_uniform_vec3(shader_id, "u_ambient_color", ambient_light.color)
+        renderer.set_uniform_float(shader_id, "u_ambient_intensity", ambient_light.intensity)
 
     view_projection = camera.view_projection_matrix()
     stack = [root]
@@ -130,6 +215,12 @@ def draw_scene(renderer, root: SceneNode, camera: Camera, shader_id: int, unifor
         if node.mesh_id is not None:
             model_view_projection = view_projection * node.world_matrix()
             renderer.set_uniform_mat4(shader_id, uniform_name, model_view_projection)
+            if node.material is not None:
+                if not isinstance(node.material, Material):
+                    raise TypeError("node.material must be a Material or None")
+                renderer.set_uniform_vec4(shader_id, "u_base_color", node.material.base_color)
+                renderer.set_uniform_float(shader_id, "u_roughness", node.material.roughness)
+                renderer.set_uniform_float(shader_id, "u_metallic", node.material.metallic)
             renderer.draw(node.mesh_id, shader_id)
             drawn += 1
         stack.extend(reversed(node.children))
