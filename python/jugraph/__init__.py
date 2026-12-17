@@ -5,7 +5,7 @@ from .scene import AmbientLight, Camera, DirectionalLight, Material, SceneNode, 
 from .animation import AnimationClip, AnimationTrack, Animator, Keyframe
 from .io import load_obj, save_obj
 from .gltf import load_gltf
-from .gltf_scene import GLTFScene, load_gltf_scene, upload_gltf_scene
+from .gltf_scene import GLTFImage, GLTFMaterial, GLTFScene, GLTFTexture, GLTFTextureInfo, load_gltf_scene, upload_gltf_scene
 
 __version__ = "0.1.0"
-__all__ = ["AnimationClip", "AnimationTrack", "Animator", "Keyframe", "AABB", "AmbientLight", "Camera", "DirectionalLight", "Material", "Engine", "Renderer", "SceneNode", "Transform", "draw_scene", "Mat3", "Mat4", "Mesh", "Quaternion", "Triangle", "Vec2", "Vec3", "Vec4", "Vertex", "Window", "load_obj", "save_obj", "load_gltf", "GLTFScene", "load_gltf_scene", "upload_gltf_scene", "__version__"]
+__all__ = ["AnimationClip", "AnimationTrack", "Animator", "Keyframe", "AABB", "AmbientLight", "Camera", "DirectionalLight", "Material", "Engine", "Renderer", "SceneNode", "Transform", "draw_scene", "Mat3", "Mat4", "Mesh", "Quaternion", "Triangle", "Vec2", "Vec3", "Vec4", "Vertex", "Window", "load_obj", "save_obj", "load_gltf", "GLTFScene", "GLTFImage", "GLTFMaterial", "GLTFTexture", "GLTFTextureInfo", "load_gltf_scene", "upload_gltf_scene", "__version__"]
