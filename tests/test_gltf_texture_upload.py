@@ -98,6 +98,9 @@ def test_draw_scene_binds_material_textures_and_sampler_uniforms():
         def set_uniform_vec4(self, *args):
             pass
 
+        def set_uniform_vec3(self, *args):
+            pass
+
         def set_uniform_float(self, *args):
             pass
 
