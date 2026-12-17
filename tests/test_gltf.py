@@ -220,3 +220,52 @@ def test_load_gltf_scene_rejects_shear_matrix(tmp_path):
     path = _write_scene_gltf(tmp_path, [{"matrix": matrix}])
     with pytest.raises(ValueError, match="shear"):
         load_gltf_scene(path)
+
+
+def test_load_gltf_scene_ignores_nodes_outside_selected_scene(tmp_path):
+    path = _write_scene_gltf(
+        tmp_path,
+        [{"name": "Visible"}, {"name": "OtherSceneNode"}],
+        [{"nodes": [0]}],
+    )
+    scene = load_gltf_scene(path)
+    assert [node.name for node in scene.root.children] == ["Visible"]
+
+
+def test_load_gltf_scene_rejects_duplicate_scene_roots(tmp_path):
+    path = _write_scene_gltf(
+        tmp_path,
+        [{"name": "Repeated"}],
+        [{"nodes": [0, 0]}],
+    )
+    with pytest.raises(ValueError, match="duplicate root"):
+        load_gltf_scene(path)
+
+
+def test_load_gltf_scene_does_not_misalign_empty_primitive_mapping(tmp_path):
+    document, binary = _triangle_document()
+    binary = binary[:96]
+    document["buffers"][0]["uri"] = (
+        "data:application/octet-stream;base64," + base64.b64encode(binary).decode("ascii")
+    )
+    document["buffers"][0]["byteLength"] = len(binary)
+    document["bufferViews"] = document["bufferViews"][:3]
+    document["accessors"] = document["accessors"][:3]
+    document["meshes"] = [
+        {"primitives": [{"attributes": {"POSITION": 0}, "indices": 3}]},
+        {"primitives": [{"attributes": {"POSITION": 0}}]},
+    ]
+    document["accessors"][0]["count"] = 3
+    # An empty index accessor is legal and must not consume a decoded mesh slot.
+    document["bufferViews"].append({"buffer": 0, "byteOffset": 0, "byteLength": 0})
+    document["accessors"].append({
+        "bufferView": 3, "componentType": 5123, "count": 0, "type": "SCALAR"
+    })
+    document["meshes"][0]["primitives"][0]["indices"] = 3
+    document["nodes"] = [{"mesh": 1}]
+    document["scenes"] = [{"nodes": [0]}]
+    document["scene"] = 0
+    path = tmp_path / "empty-primitive.gltf"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    scene = load_gltf_scene(path)
+    assert scene.root.children[0].meshes == []
