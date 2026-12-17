@@ -27,7 +27,7 @@ public:
     void destroy_shader(std::uint32_t shader_id);
     std::uint32_t upload_mesh(const Mesh& mesh);
     void destroy_mesh(std::uint32_t mesh_id);
-    std::uint32_t upload_texture(int width, int height, int channels, const std::vector<std::uint8_t>& pixels);
+    std::uint32_t upload_texture(int width, int height, int channels, const std::vector<std::uint8_t>& pixels, int min_filter = 9987, int mag_filter = 9729, int wrap_s = 10497, int wrap_t = 10497);
     void bind_texture(std::uint32_t texture_id, unsigned int unit = 0);
     void destroy_texture(std::uint32_t texture_id);
     void draw(std::uint32_t mesh_id, std::uint32_t shader_id);
