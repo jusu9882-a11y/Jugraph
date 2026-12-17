@@ -256,6 +256,7 @@ def draw_scene(
                 if model_uniform_name is not None:
                     renderer.set_uniform_mat4(shader_id, model_uniform_name, model_matrix)
                 if material is not None:
+                    renderer.set_uniform_vec3(shader_id, "u_camera_position", camera.position)
                     renderer.set_uniform_vec4(shader_id, "u_base_color", material.base_color)
                     texture_uniforms = (("base_color", "u_base_color_texture"), ("metallic_roughness", "u_metallic_roughness_texture"), ("normal", "u_normal_texture"), ("occlusion", "u_occlusion_texture"), ("emissive", "u_emissive_texture"))
                     for unit, (slot, uniform, has_uniform) in enumerate(texture_uniforms):
