@@ -93,7 +93,7 @@ PYBIND11_MODULE(_native, module) {
         .def("__mul__",[](const jugraph::Mat3&a,const jugraph::Mat3&b){return a*b;});
 
     py::class_<jugraph::Mat4>(module,"Mat4")
-        .def(py::init<>()).def_static("identity",&jugraph::Mat4::identity)
+        .def(py::init<>()).def(py::init<const std::array<float, 16>&>(), py::arg("values")).def_static("identity",&jugraph::Mat4::identity)
         .def_static("translation",&jugraph::Mat4::translation)
         .def_static("scaling",&jugraph::Mat4::scaling)
         .def_static("rotation_x",&jugraph::Mat4::rotation_x)
