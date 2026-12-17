@@ -4,7 +4,7 @@ import struct
 
 import pytest
 
-from jugraph import Vec2, Vec3, load_gltf, load_gltf_scene
+from jugraph import Vec2, Vec3, load_gltf, load_gltf_scene, upload_gltf_scene
 
 
 def _triangle_document():
@@ -310,3 +310,58 @@ def test_load_gltf_scene_uses_glTF_default_material_for_unassigned_primitive(tmp
     assert node.materials[0].base_color.x == 1.0
     assert node.materials[0].metallic == 1.0
     assert node.materials[0].roughness == 1.0
+
+
+def test_upload_gltf_scene_assigns_handles_for_all_primitives(tmp_path):
+    path = _write_scene_gltf(tmp_path, [{"name": "MultiPrimitive", "mesh": 0}])
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["meshes"][0]["primitives"].append(
+        {"attributes": {"POSITION": 0}, "indices": 3}
+    )
+    path.write_text(json.dumps(document), encoding="utf-8")
+    scene = load_gltf_scene(path)
+
+    class FakeRenderer:
+        def __init__(self):
+            self.uploaded = []
+
+        def upload_mesh(self, mesh):
+            self.uploaded.append(mesh)
+            return len(self.uploaded) + 40
+
+    renderer = FakeRenderer()
+    handles = upload_gltf_scene(renderer, scene)
+    node = scene.root.children[0]
+    assert handles == [41, 42]
+    assert node.mesh_ids == [41, 42]
+    assert len(renderer.uploaded) == 2
+
+
+def test_upload_gltf_scene_rolls_back_partial_uploads(tmp_path):
+    path = _write_scene_gltf(tmp_path, [{"name": "MultiPrimitive", "mesh": 0}])
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["meshes"][0]["primitives"].append(
+        {"attributes": {"POSITION": 0}, "indices": 3}
+    )
+    path.write_text(json.dumps(document), encoding="utf-8")
+    scene = load_gltf_scene(path)
+
+    class FailingRenderer:
+        def __init__(self):
+            self.calls = 0
+            self.destroyed = []
+
+        def upload_mesh(self, mesh):
+            self.calls += 1
+            if self.calls == 2:
+                raise RuntimeError("simulated upload failure")
+            return 77
+
+        def destroy_mesh(self, mesh_id):
+            self.destroyed.append(mesh_id)
+
+    renderer = FailingRenderer()
+    with pytest.raises(RuntimeError, match="simulated upload failure"):
+        upload_gltf_scene(renderer, scene)
+    assert renderer.destroyed == [77]
+    assert scene.root.children[0].mesh_ids == []
