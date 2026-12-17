@@ -173,6 +173,8 @@ def _load_images(document, buffers, path):
             if not isinstance(view_index, int) or isinstance(view_index, bool) or not 0 <= view_index < len(views):
                 raise ValueError(f"{path}: image {image_index} has an invalid bufferView")
             view = views[view_index]
+            if not isinstance(view, dict):
+                raise ValueError(f"{path}: image {image_index} bufferView must be an object")
             buffer_index = view.get("buffer")
             offset = view.get("byteOffset", 0)
             length = view.get("byteLength")
@@ -186,7 +188,10 @@ def _load_images(document, buffers, path):
             raise ValueError(f"{path}: image {image_index} needs a URI or bufferView")
         if not isinstance(mime_type, str) or not mime_type:
             raise ValueError(f"{path}: image {image_index} needs a MIME type")
-        images.append(GLTFImage(data=data, mime_type=mime_type, name=descriptor.get("name", "")))
+        name = descriptor.get("name", "")
+        if not isinstance(name, str):
+            raise ValueError(f"{path}: image {image_index} name must be a string")
+        images.append(GLTFImage(data=data, mime_type=mime_type, name=name))
     return images
 
 
@@ -215,7 +220,7 @@ def load_gltf_scene(path, scene_index=None):
     if (not isinstance(document, dict) or not isinstance(document.get("asset"), dict)
             or document["asset"].get("version") != "2.0"):
         raise ValueError(f"{source}: expected a glTF 2.0 asset document")
-    for array_name in ("buffers", "bufferViews", "accessors", "meshes", "materials", "nodes", "scenes"):
+    for array_name in ("buffers", "bufferViews", "accessors", "meshes", "materials", "nodes", "scenes", "images", "textures", "samplers"):
         if array_name in document and not isinstance(document[array_name], list):
             raise ValueError(f"{source}: {array_name} must be an array")
 
@@ -229,6 +234,9 @@ def load_gltf_scene(path, scene_index=None):
     for texture_index, texture_desc in enumerate(document.get("textures", [])):
         if not isinstance(texture_desc, dict):
             raise ValueError(f"{source}: texture {texture_index} must be an object")
+        texture_name = texture_desc.get("name", "")
+        if not isinstance(texture_name, str):
+            raise ValueError(f"{source}: texture {texture_index} name must be a string")
         image_index = texture_desc.get("source")
         if (not isinstance(image_index, int) or isinstance(image_index, bool)
                 or image_index < 0 or image_index >= len(images)):
@@ -240,8 +248,10 @@ def load_gltf_scene(path, scene_index=None):
             if (not isinstance(sampler_index, int) or isinstance(sampler_index, bool)
                     or sampler_index < 0 or sampler_index >= len(sampler_descriptors)):
                 raise ValueError(f"{source}: texture {texture_index} has an invalid sampler")
+            if not isinstance(sampler_descriptors[sampler_index], dict):
+                raise ValueError(f"{source}: sampler {sampler_index} must be an object")
             sampler = dict(sampler_descriptors[sampler_index])
-        textures.append(GLTFTexture(images[image_index], sampler, texture_desc.get("name", "")))
+        textures.append(GLTFTexture(images[image_index], sampler, texture_name))
     materials = []
     for material_index, material_desc in enumerate(document.get("materials", [])):
         if not isinstance(material_desc, dict):
@@ -275,8 +285,12 @@ def load_gltf_scene(path, scene_index=None):
             raise ValueError(f"{source}: material {material_index} has invalid PBR factors: {exc}") from exc
     mesh_map, material_map, cursor = [], [], 0
     for mesh_index, mesh_desc in enumerate(document.get("meshes", [])):
+        if not isinstance(mesh_desc, dict) or not isinstance(mesh_desc.get("primitives", []), list):
+            raise ValueError(f"{source}: mesh {mesh_index} must contain a primitives array")
         primitive_meshes, primitive_materials = [], []
         for primitive_index, primitive in enumerate(mesh_desc.get("primitives", [])):
+            if not isinstance(primitive, dict):
+                raise ValueError(f"{source}: mesh {mesh_index} primitive {primitive_index} must be an object")
             attrs = primitive.get("attributes", {})
             if "POSITION" not in attrs:
                 raise ValueError(f"{source}: mesh {mesh_index} primitive {primitive_index} has no POSITION")
