@@ -278,6 +278,8 @@ def draw_scene(
             skin_palette = _skin_palette(node)
             renderer.set_uniform_int(shader_id, "u_skinning_enabled", int(bool(skin_palette)))
             if skin_palette:
+                if model_uniform_name is None:
+                    renderer.set_uniform_mat4(shader_id, "u_model", model_matrix)
                 for joint_index, joint_matrix in enumerate(skin_palette):
                     renderer.set_uniform_mat4(shader_id, f"u_joint_matrices[{joint_index}]", joint_matrix)
             for mesh_index, mesh_id in enumerate(mesh_ids):
