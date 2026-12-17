@@ -115,3 +115,59 @@ def test_draw_scene_rejects_invalid_root_and_uniform_name():
         jugraph.draw_scene(object(), object(), jugraph.Camera(), 1)
     with pytest.raises(ValueError, match="Uniform"):
         jugraph.draw_scene(object(), jugraph.SceneNode(), jugraph.Camera(), 1, "")
+
+
+def test_material_validates_and_exposes_surface_parameters():
+    material = jugraph.Material(jugraph.Vec4(0.2, 0.4, 0.8, 1.0), roughness=0.35, metallic=0.7)
+    assert material.base_color == jugraph.Vec4(0.2, 0.4, 0.8, 1.0)
+    assert material.roughness == pytest.approx(0.35)
+    assert material.metallic == pytest.approx(0.7)
+    with pytest.raises(ValueError, match="roughness"):
+        jugraph.Material(roughness=1.1)
+    with pytest.raises(ValueError, match="metallic"):
+        jugraph.Material(metallic=-0.1)
+
+
+def test_directional_and_ambient_light_validation():
+    light = jugraph.DirectionalLight(direction=jugraph.Vec3(0, -4, 0), intensity=2.0)
+    assert light.direction.length() == pytest.approx(1.0)
+    assert light.intensity == pytest.approx(2.0)
+    with pytest.raises(ValueError, match="non-zero"):
+        jugraph.DirectionalLight(direction=jugraph.Vec3())
+    with pytest.raises(ValueError, match="intensity"):
+        jugraph.AmbientLight(intensity=-1.0)
+
+
+def test_draw_scene_uploads_material_and_light_uniforms():
+    class FakeRenderer:
+        def __init__(self):
+            self.calls = []
+        def set_uniform_mat4(self, *args):
+            self.calls.append(("mat4", args))
+        def set_uniform_vec3(self, *args):
+            self.calls.append(("vec3", args))
+        def set_uniform_vec4(self, *args):
+            self.calls.append(("vec4", args))
+        def set_uniform_float(self, *args):
+            self.calls.append(("float", args))
+        def draw(self, *args):
+            self.calls.append(("draw", args))
+
+    root = jugraph.SceneNode()
+    node = jugraph.SceneNode("lit-cube")
+    node.mesh_id = 3
+    node.material = jugraph.Material(jugraph.Vec4(0.8, 0.2, 0.1, 1.0), 0.4, 0.1)
+    root.add_child(node)
+    directional = jugraph.DirectionalLight()
+    ambient = jugraph.AmbientLight(intensity=0.25)
+    renderer = FakeRenderer()
+
+    assert jugraph.draw_scene(renderer, root, jugraph.Camera(), 9,
+                              directional_light=directional, ambient_light=ambient) == 1
+    names = [call[1][1] for call in renderer.calls if call[0] in ("vec3", "vec4", "float")]
+    assert names == [
+        "u_light_direction", "u_light_color", "u_light_intensity",
+        "u_ambient_color", "u_ambient_intensity",
+        "u_base_color", "u_roughness", "u_metallic",
+    ]
+    assert renderer.calls[-1] == ("draw", (3, 9))
