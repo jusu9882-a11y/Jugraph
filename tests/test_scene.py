@@ -90,8 +90,11 @@ def test_draw_scene_submits_each_node_with_world_mvp():
     assert count == 2
     assert renderer.draws == [(11, 7), (12, 7)]
     assert [item[1] for item in renderer.uniforms] == ["u_mvp", "u_mvp"]
-    assert renderer.uniforms[0][2].at(0, 3) == pytest.approx(1.0)
-    assert renderer.uniforms[0][2].at(1, 3) == pytest.approx(2.0)
+    expected = camera.view_projection_matrix() * first.world_matrix()
+    actual = renderer.uniforms[0][2]
+    for row in range(4):
+        for column in range(4):
+            assert actual.at(row, column) == pytest.approx(expected.at(row, column))
 
 
 def test_draw_scene_skips_nodes_without_meshes():
