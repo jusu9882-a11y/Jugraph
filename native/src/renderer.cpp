@@ -69,6 +69,11 @@ constexpr GLenum GL_TRUE = 1;
     X(void, GetProgramInfoLog, (GLuint, GLsizei, GLsizei*, GLchar*)) \
     X(void, DeleteProgram, (GLuint)) \
     X(void, UseProgram, (GLuint)) \
+    X(GLint, GetUniformLocation, (GLuint, const GLchar*)) \
+    X(void, UniformMatrix4fv, (GLint, GLsizei, GLboolean, const GLfloat*)) \
+    X(void, Enable, (GLenum)) \
+    X(void, DepthFunc, (GLenum)) \
+    X(void, ClearDepth, (double)) \
     X(void, DrawElements, (GLenum, GLsizei, GLenum, const void*)) \
     X(void, Viewport, (GLint, GLint, GLsizei, GLsizei)) \
     X(void, ClearColor, (GLfloat, GLfloat, GLfloat, GLfloat)) \
@@ -279,6 +284,17 @@ void Renderer::draw(std::uint32_t mesh_id, std::uint32_t shader_id) {
     impl_->gl.BindVertexArray(mesh->second.vao);
     impl_->gl.DrawElements(GL_TRIANGLES, mesh->second.index_count, GL_UNSIGNED_INT, nullptr);
     impl_->gl.BindVertexArray(0);
+}
+
+void Renderer::set_uniform_mat4(std::uint32_t shader_id, const std::string& name, const Mat4& value) {
+    if (name.empty()) throw std::invalid_argument("Uniform name must not be empty");
+    const auto shader = impl_->shaders.find(shader_id);
+    if (shader == impl_->shaders.end()) throw std::out_of_range("Unknown JUGRAPH shader id");
+    impl_->window.make_context_current();
+    impl_->gl.UseProgram(shader->second);
+    const GLint location = impl_->gl.GetUniformLocation(shader->second, name.c_str());
+    if (location < 0) throw std::invalid_argument("Shader uniform not found: " + name);
+    impl_->gl.UniformMatrix4fv(location, 1, GL_TRUE, value.values().data());
 }
 
 }  // namespace jugraph
