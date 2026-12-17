@@ -195,9 +195,10 @@ for mesh in meshes:
 ```
 
 Each glTF mesh primitive is returned as a separate `jugraph.Mesh` in a list.
-Missing normals are generated. This initial milestone does not yet apply node
-transforms or import materials, textures, skins, morph targets, animation,
-sparse accessors, or non-triangle primitive modes. Remote buffer URIs are not
+Missing normals are generated. This mesh-only API does not construct the scene
+hierarchy or attach materials; use `load_gltf_scene` for those capabilities.
+Sparse accessors, textures, skins, morph targets, imported animation, and
+non-triangle primitive modes are not supported yet. Remote buffer URIs are not
 loaded.
 
 ### Scene hierarchy and transforms
@@ -219,7 +220,7 @@ The importer supports glTF node hierarchies, translation, quaternion rotation,
 scale, and decomposable affine node matrices. Matrix transforms containing
 shear are rejected because the current Transform model is TRS-based. A node's
 primitive meshes are exposed as CPU Mesh objects; upload them with
-`Renderer.upload_mesh` before rendering. The scene importer also reads glTF metallic-roughness material factors
+`renderer.upload_mesh` before rendering. The scene importer also reads glTF metallic-roughness material factors
 (base color, metallic, and roughness) and associates materials with each
 primitive in node.materials. Upload all node primitives with
 `jugraph.upload_gltf_scene(renderer, scene)`; it returns the GPU handles and
