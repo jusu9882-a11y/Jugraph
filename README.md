@@ -6,7 +6,7 @@ JUGRAPH is a Python-first 3D graphics library backed by a native C++ core. The i
 
 ## Project status
 
-JUGRAPH has completed its initial foundation, 3D math, and geometry work. The OpenGL renderer, scene graph, camera, material/light data, and transform keyframe animation APIs are implemented. The first asset pipeline supports Wavefront OBJ mesh import/export. The renderer foundation creates desktop windows with OpenGL 3.3 contexts on Windows and Linux. It exposes viewport/clear operations, depth testing, GLSL shader compilation/linking, indexed GPU mesh upload, draw calls, and matrix/scalar/vector uniforms. A scene graph, hierarchical transforms, perspective cameras, per-node materials, directional lights, ambient lights, and scene-to-renderer draw traversal are implemented. Material roughness and metallic values are exposed for the later physically based rendering pipeline; the initial lighting shader uses base colour and diffuse/ambient light.
+JUGRAPH has completed its initial foundation, 3D math, and geometry work. The OpenGL renderer, scene graph, camera, material/light data, and transform keyframe animation APIs are implemented. The asset pipeline supports Wavefront OBJ import/export and an initial glTF 2.0 importer for meshes, scene hierarchies, transforms, PBR material factors, image payloads, samplers, and texture references. The renderer foundation creates desktop windows with OpenGL 3.3 contexts on Windows and Linux. It exposes viewport/clear operations, depth testing, GLSL shader compilation/linking, indexed GPU mesh upload, draw calls, and matrix/scalar/vector uniforms. A scene graph, hierarchical transforms, perspective cameras, per-node materials, directional lights, ambient lights, and scene-to-renderer draw traversal are implemented. Material roughness and metallic values are exposed for the later physically based rendering pipeline; the initial lighting shader uses base colour and diffuse/ambient light.
 
 ## Development requirements
 
@@ -266,7 +266,7 @@ future work.
 4. Scene and camera systems — hierarchy, transforms, camera, and renderer traversal implemented
 5. Materials and lighting
 6. Animation
-7. Asset import/export
+7. Asset import/export — OBJ import/export and initial glTF 2.0 scene/material/texture metadata import implemented; full material texture rendering and animation import remain open
 8. Physics and interaction
 9. Advanced rendering
 10. Extended ecosystem
