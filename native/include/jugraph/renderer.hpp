@@ -28,6 +28,9 @@ public:
     void destroy_mesh(std::uint32_t mesh_id);
     void draw(std::uint32_t mesh_id, std::uint32_t shader_id);
     void set_uniform_mat4(std::uint32_t shader_id, const std::string& name, const Mat4& value);
+    void set_uniform_vec3(std::uint32_t shader_id, const std::string& name, const Vec3& value);
+    void set_uniform_vec4(std::uint32_t shader_id, const std::string& name, const Vec4& value);
+    void set_uniform_float(std::uint32_t shader_id, const std::string& name, float value);
 
 private:
     struct Impl;
