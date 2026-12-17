@@ -221,7 +221,10 @@ shear are rejected because the current Transform model is TRS-based. A node's
 primitive meshes are exposed as CPU Mesh objects; upload them with
 `Renderer.upload_mesh` before rendering. The scene importer also reads glTF metallic-roughness material factors
 (base color, metallic, and roughness) and associates materials with each
-primitive in node.materials. Texture images/samplers, material texture bindings,
+primitive in node.materials. Upload all node primitives with
+`jugraph.upload_gltf_scene(renderer, scene)`; it returns the GPU handles and
+assigns them to each node for multi-primitive rendering through
+`jugraph.draw_scene`. Texture images/samplers, material texture bindings,
 skins, morph targets, and imported animation remain future milestones.
 
 ## Keyframe animation
