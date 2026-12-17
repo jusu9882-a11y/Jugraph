@@ -24,7 +24,8 @@ PYBIND11_MODULE(_native, module) {
         .def("set_uniform_mat4", &jugraph::Renderer::set_uniform_mat4, py::arg("shader_id"), py::arg("name"), py::arg("value"))
         .def("set_uniform_vec3", &jugraph::Renderer::set_uniform_vec3, py::arg("shader_id"), py::arg("name"), py::arg("value"))
         .def("set_uniform_vec4", &jugraph::Renderer::set_uniform_vec4, py::arg("shader_id"), py::arg("name"), py::arg("value"))
-        .def("set_uniform_float", &jugraph::Renderer::set_uniform_float, py::arg("shader_id"), py::arg("name"), py::arg("value"));
+        .def("set_uniform_float", &jugraph::Renderer::set_uniform_float, py::arg("shader_id"), py::arg("name"), py::arg("value"))
+        .def("set_uniform_int", &jugraph::Renderer::set_uniform_int, py::arg("shader_id"), py::arg("name"), py::arg("value"));
 
     py::class_<jugraph::Window>(module, "Window")
         .def(py::init<int, int, std::string>(), py::arg("width"), py::arg("height"), py::arg("title") = "JUGRAPH")
