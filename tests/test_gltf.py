@@ -437,3 +437,85 @@ def test_load_gltf_scene_reads_external_image_and_infers_mime_type(tmp_path):
     scene = load_gltf_scene(path)
     assert scene.images[0].data == image_bytes
     assert scene.images[0].mime_type == "image/png"
+
+
+
+def test_load_gltf_scene_imports_skin_joints_and_default_inverse_bind_matrices(tmp_path):
+    path = _write_scene_gltf(
+        tmp_path,
+        [{"name": "Skeleton", "children": [1]}, {"name": "SkinnedMesh", "mesh": 0, "skin": 0}],
+        [{"nodes": [0]}],
+    )
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["skins"] = [{"name": "Humanoid", "joints": [0], "skeleton": 0}]
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+    scene = load_gltf_scene(path)
+    node = scene.root.children[0].children[0]
+    assert len(scene.skins) == 1
+    assert scene.skins[0].name == "Humanoid"
+    assert scene.skins[0].joints == [scene.root.children[0]]
+    assert scene.skins[0].skeleton is scene.root.children[0]
+    assert node.skin is scene.skins[0]
+    assert node.gltf_skin_index == 0
+    assert scene.skins[0].inverse_bind_matrices[0] == pytest.approx((
+        1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1
+    ))
+
+
+def test_load_gltf_scene_imports_skin_inverse_bind_matrices(tmp_path):
+    path = _write_scene_gltf(
+        tmp_path,
+        [{"name": "Joint"}, {"name": "SkinnedMesh", "mesh": 0, "skin": 0}],
+        [{"nodes": [0, 1]}],
+    )
+    document = json.loads(path.read_text(encoding="utf-8"))
+    binary = base64.b64decode(document["buffers"][0]["uri"].split(",", 1)[1])
+    inverse = (
+        1, 0, 0, 0, 0, 1, 0, 0,
+        0, 0, 1, 0, -2, -3, -4, 1,
+    )
+    offset = len(binary)
+    binary += struct.pack("<16f", *inverse)
+    document["buffers"][0]["uri"] = (
+        "data:application/octet-stream;base64," + base64.b64encode(binary).decode("ascii")
+    )
+    document["buffers"][0]["byteLength"] = len(binary)
+    document["bufferViews"].append({
+        "buffer": 0, "byteOffset": offset, "byteLength": 64,
+    })
+    document["accessors"].append({
+        "bufferView": len(document["bufferViews"]) - 1,
+        "componentType": 5126, "count": 1, "type": "MAT4",
+    })
+    document["skins"] = [{"joints": [0], "inverseBindMatrices": len(document["accessors"]) - 1}]
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+    scene = load_gltf_scene(path)
+    assert scene.skins[0].inverse_bind_matrices[0] == pytest.approx(inverse)
+
+
+def test_load_gltf_scene_rejects_skin_joint_outside_selected_scene(tmp_path):
+    path = _write_scene_gltf(
+        tmp_path,
+        [{"name": "Visible", "mesh": 0, "skin": 0}, {"name": "HiddenJoint"}],
+        [{"nodes": [0]}],
+    )
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["skins"] = [{"joints": [1]}]
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError, match="outside the selected scene"):
+        load_gltf_scene(path)
+
+
+def test_load_gltf_scene_rejects_duplicate_skin_joints(tmp_path):
+    path = _write_scene_gltf(
+        tmp_path,
+        [{"name": "Joint"}, {"name": "SkinnedMesh", "mesh": 0, "skin": 0}],
+        [{"nodes": [0, 1]}],
+    )
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["skins"] = [{"joints": [0, 0]}]
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate joints"):
+        load_gltf_scene(path)
