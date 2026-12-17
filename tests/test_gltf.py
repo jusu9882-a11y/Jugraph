@@ -365,3 +365,63 @@ def test_upload_gltf_scene_rolls_back_partial_uploads(tmp_path):
         upload_gltf_scene(renderer, scene)
     assert renderer.destroyed == [77]
     assert scene.root.children[0].mesh_ids == []
+
+
+def test_load_gltf_scene_imports_embedded_image_sampler_and_texture_info(tmp_path):
+    path = _write_scene_gltf(tmp_path, [{"name": "Textured", "mesh": 0}])
+    document = json.loads(path.read_text(encoding="utf-8"))
+    image_bytes = b"fake-png-payload"
+    document["images"] = [{
+        "name": "Albedo",
+        "uri": "data:image/png;base64," + base64.b64encode(image_bytes).decode("ascii"),
+    }]
+    document["samplers"] = [{"wrapS": 33071, "wrapT": 33648, "magFilter": 9729}]
+    document["textures"] = [{"name": "AlbedoTexture", "source": 0, "sampler": 0}]
+    document["materials"] = [{
+        "pbrMetallicRoughness": {
+            "baseColorTexture": {"index": 0, "texCoord": 0},
+        },
+        "normalTexture": {"index": 0},
+    }]
+    document["meshes"][0]["primitives"][0]["material"] = 0
+    path.write_text(json.dumps(document), encoding="utf-8")
+    scene = load_gltf_scene(path)
+    assert scene.images[0].data == image_bytes
+    assert scene.images[0].mime_type == "image/png"
+    assert scene.textures[0].sampler["wrapS"] == 33071
+    material = scene.root.children[0].material
+    assert material.base_color_texture.index == 0
+    assert material.normal_texture.index == 0
+
+
+def test_load_gltf_scene_reads_image_from_buffer_view(tmp_path):
+    path = _write_scene_gltf(tmp_path, [{"name": "EmbeddedImage"}])
+    document = json.loads(path.read_text(encoding="utf-8"))
+    binary = base64.b64decode(document["buffers"][0]["uri"].split(",", 1)[1])
+    image_bytes = b"buffer-view-image"
+    offset = len(binary)
+    binary += image_bytes
+    document["buffers"][0]["uri"] = (
+        "data:application/octet-stream;base64," + base64.b64encode(binary).decode("ascii")
+    )
+    document["buffers"][0]["byteLength"] = len(binary)
+    document["bufferViews"].append({
+        "buffer": 0, "byteOffset": offset, "byteLength": len(image_bytes)
+    })
+    document["images"] = [{"bufferView": 4, "mimeType": "image/jpeg"}]
+    path.write_text(json.dumps(document), encoding="utf-8")
+    scene = load_gltf_scene(path)
+    assert scene.images[0].data == image_bytes
+    assert scene.images[0].mime_type == "image/jpeg"
+
+
+def test_load_gltf_scene_rejects_invalid_texture_reference(tmp_path):
+    path = _write_scene_gltf(tmp_path, [{"name": "BadTexture", "mesh": 0}])
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["materials"] = [{
+        "pbrMetallicRoughness": {"baseColorTexture": {"index": 3}}
+    }]
+    document["meshes"][0]["primitives"][0]["material"] = 0
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError, match="texture index"):
+        load_gltf_scene(path)
