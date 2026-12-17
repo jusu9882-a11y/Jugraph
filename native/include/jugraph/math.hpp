@@ -87,6 +87,7 @@ public:
     static Mat4 rotation_y(float radians);
     static Mat4 rotation_z(float radians);
     static Mat4 perspective(float vertical_fov_radians, float aspect, float near_plane, float far_plane);
+    static Mat4 look_at(const Vec3& eye, const Vec3& target, const Vec3& up);
     float at(std::size_t row, std::size_t column) const;
     const std::array<float, 16>& values() const noexcept;
     Vec4 transform(const Vec4& vector) const noexcept;
