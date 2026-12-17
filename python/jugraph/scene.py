@@ -258,15 +258,34 @@ def draw_scene(
                 if material is not None:
                     renderer.set_uniform_vec3(shader_id, "u_camera_position", camera.position)
                     renderer.set_uniform_vec4(shader_id, "u_base_color", material.base_color)
-                    texture_uniforms = (("base_color", "u_base_color_texture"), ("metallic_roughness", "u_metallic_roughness_texture"), ("normal", "u_normal_texture"), ("occlusion", "u_occlusion_texture"), ("emissive", "u_emissive_texture"))
+                    renderer.set_uniform_float(shader_id, "u_roughness", material.roughness)
+                    renderer.set_uniform_float(shader_id, "u_metallic", material.metallic)
+                    renderer.set_uniform_vec3(
+                        shader_id, "u_emissive_factor",
+                        getattr(material, "emissive_factor", Vec3()),
+                    )
+                    texture_uniforms = (
+                        ("base_color", "u_base_color_texture", "u_has_base_color_texture"),
+                        ("metallic_roughness", "u_metallic_roughness_texture", "u_has_metallic_roughness_texture"),
+                        ("normal", "u_normal_texture", "u_has_normal_texture"),
+                        ("occlusion", "u_occlusion_texture", "u_has_occlusion_texture"),
+                        ("emissive", "u_emissive_texture", "u_has_emissive_texture"),
+                    )
                     for unit, (slot, uniform, has_uniform) in enumerate(texture_uniforms):
                         texture_id = getattr(material, "gpu_texture_ids", {}).get(slot)
                         renderer.set_uniform_int(shader_id, has_uniform, int(texture_id is not None))
                         if texture_id is not None:
                             renderer.bind_texture(texture_id, unit)
                             renderer.set_uniform_int(shader_id, uniform, unit)
-                    renderer.set_uniform_float(shader_id, "u_roughness", material.roughness)
-                    renderer.set_uniform_float(shader_id, "u_metallic", material.metallic)
+                else:
+                    for flag in (
+                        "u_has_base_color_texture",
+                        "u_has_metallic_roughness_texture",
+                        "u_has_normal_texture",
+                        "u_has_occlusion_texture",
+                        "u_has_emissive_texture",
+                    ):
+                        renderer.set_uniform_int(shader_id, flag, 0)
                 renderer.draw(mesh_id, shader_id)
                 drawn += 1
         stack.extend(reversed(node.children))
