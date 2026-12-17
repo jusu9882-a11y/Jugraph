@@ -1,6 +1,6 @@
 import pytest
 
-from jugraph import AABB, Mesh, Triangle, Vec3, Vertex
+from jugraph import AABB, Mesh, Triangle, Vec3, Vec4, Vertex
 
 
 def test_triangle_geometry():
@@ -53,6 +53,6 @@ def test_vertex_exposes_skin_joint_indices_and_weights():
     assert tuple(vertex.joints) == (0, 0, 0, 0)
     assert (vertex.weights.x, vertex.weights.y, vertex.weights.z, vertex.weights.w) == (0, 0, 0, 0)
     vertex.joints = [3, 2, 1, 0]
-    vertex.weights = __import__("jugraph").Vec4(0.4, 0.3, 0.2, 0.1)
+    vertex.weights = Vec4(0.4, 0.3, 0.2, 0.1)
     assert tuple(vertex.joints) == (3, 2, 1, 0)
     assert vertex.weights.x == pytest.approx(0.4)
