@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 import base64
 import math
+import mimetypes
 from pathlib import Path
 from urllib.parse import unquote_to_bytes
 
@@ -166,9 +167,12 @@ def _load_images(document, buffers, path):
                 if "://" in uri:
                     raise ValueError("Remote glTF image URIs are not supported")
                 try:
-                    data = (path.parent / unquote_to_bytes(uri).decode("utf-8")).read_bytes()
+                    relative_uri = unquote_to_bytes(uri).decode("utf-8")
+                    data = (path.parent / relative_uri).read_bytes()
                 except (OSError, UnicodeDecodeError) as exc:
                     raise OSError(f"Unable to read glTF image {uri!r}: {exc}") from exc
+                if not mime_type:
+                    mime_type = mimetypes.guess_type(relative_uri)[0]
         elif "bufferView" in descriptor:
             view_index = descriptor["bufferView"]
             views = document.get("bufferViews", [])
