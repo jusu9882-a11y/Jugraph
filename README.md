@@ -276,3 +276,27 @@ future work.
 ## Licensing
 
 JUGRAPH is proprietary software. All rights are reserved by JUSU TECH TEAM. No license to use, copy, modify, or distribute this software is granted by publication of this repository. Third-party dependencies remain subject to their own licenses.
+
+
+### GPU textures
+
+The OpenGL renderer can upload uncompressed 8-bit texture pixels with one, two,
+three, or four channels. Pixel data is supplied as a flat sequence in row-major
+order. Textures use linear filtering and clamp-to-edge wrapping.
+
+```python
+# RGBA pixels for a 2 × 2 texture
+pixels = [
+    255, 0, 0, 255,   0, 255, 0, 255,
+    0, 0, 255, 255,   255, 255, 255, 255,
+]
+texture_id = renderer.upload_texture(2, 2, 4, pixels)
+renderer.bind_texture(texture_id, unit=0)
+# In GLSL: uniform sampler2D u_texture;
+renderer.destroy_texture(texture_id)
+```
+
+Texture objects are explicitly managed by the renderer and are released when
+destroyed or when the renderer is destroyed. This low-level API does not yet
+decode image files, generate mipmaps, or automatically connect glTF material
+texture references to shader samplers.
