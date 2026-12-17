@@ -42,6 +42,20 @@ constexpr GLenum GL_LINK_STATUS = 0x8B82;
 constexpr GLenum GL_INFO_LOG_LENGTH = 0x8B84;
 constexpr GLenum GL_COLOR_BUFFER_BIT = 0x00004000;
 constexpr GLenum GL_DEPTH_BUFFER_BIT = 0x00000100;
+constexpr GLenum GL_TEXTURE_2D = 0x0DE1;
+constexpr GLenum GL_TEXTURE0 = 0x84C0;
+constexpr GLenum GL_TEXTURE_MIN_FILTER = 0x2801;
+constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
+constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
+constexpr GLenum GL_TEXTURE_WRAP_T = 0x2803;
+constexpr GLenum GL_LINEAR = 0x2601;
+constexpr GLenum GL_CLAMP_TO_EDGE = 0x812F;
+constexpr GLenum GL_RED = 0x1903;
+constexpr GLenum GL_RG = 0x8227;
+constexpr GLenum GL_RGB = 0x1907;
+constexpr GLenum GL_RGBA = 0x1908;
+constexpr GLenum GL_UNSIGNED_BYTE = 0x1401;
+constexpr GLenum GL_UNPACK_ALIGNMENT = 0x0CF5;
 constexpr GLenum GL_DEPTH_TEST = 0x0B71;
 constexpr GLenum GL_LESS = 0x0201;
 constexpr GLenum GL_TRUE = 1;
@@ -80,7 +94,14 @@ constexpr GLenum GL_TRUE = 1;
     X(void, DrawElements, (GLenum, GLsizei, GLenum, const void*)) \
     X(void, Viewport, (GLint, GLint, GLsizei, GLsizei)) \
     X(void, ClearColor, (GLfloat, GLfloat, GLfloat, GLfloat)) \
-    X(void, Clear, (GLbitfield))
+    X(void, Clear, (GLbitfield)) \
+    X(void, GenTextures, (GLsizei, GLuint*)) \
+    X(void, DeleteTextures, (GLsizei, const GLuint*)) \
+    X(void, BindTexture, (GLenum, GLuint)) \
+    X(void, ActiveTexture, (GLenum)) \
+    X(void, TexParameteri, (GLenum, GLenum, GLint)) \
+    X(void, TexImage2D, (GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*)) \
+    X(void, PixelStorei, (GLenum, GLint))
 
 struct GLApi {
 #define DECLARE(return_type, name, args) using name##Fn = return_type (JUGRAPH_GL_CALL*) args; name##Fn name = nullptr;
@@ -135,8 +156,10 @@ struct Renderer::Impl {
     GLApi gl;
     std::unordered_map<std::uint32_t, GLuint> shaders;
     std::unordered_map<std::uint32_t, GpuMesh> meshes;
+    std::unordered_map<std::uint32_t, GLuint> textures;
     std::uint32_t next_shader_id = 1;
     std::uint32_t next_mesh_id = 1;
+    std::uint32_t next_texture_id = 1;
 
     explicit Impl(Window& owner) : window(owner) {
         if (!window.is_open()) throw std::invalid_argument("Renderer requires an open window");
@@ -161,6 +184,7 @@ Renderer::~Renderer() {
                 impl_->gl.DeleteVertexArrays(1, &mesh.vao);
             }
             for (const auto& item : impl_->shaders) impl_->gl.DeleteProgram(item.second);
+            for (const auto& item : impl_->textures) impl_->gl.DeleteTextures(1, &item.second);
         }
     } catch (...) {
         // Destructors must not throw; the owning context may already be unavailable.
@@ -275,6 +299,52 @@ void Renderer::destroy_mesh(std::uint32_t mesh_id) {
     impl_->gl.DeleteBuffers(1, &found->second.vertex_buffer);
     impl_->gl.DeleteVertexArrays(1, &found->second.vao);
     impl_->meshes.erase(found);
+}
+
+std::uint32_t Renderer::upload_texture(int width, int height, int channels, const std::vector<std::uint8_t>& pixels) {
+    if (width <= 0 || height <= 0) throw std::invalid_argument("Texture dimensions must be positive");
+    if (channels < 1 || channels > 4) throw std::invalid_argument("Texture channels must be between 1 and 4");
+    const auto w = static_cast<std::size_t>(width);
+    const auto h = static_cast<std::size_t>(height);
+    const auto ch = static_cast<std::size_t>(channels);
+    if (w > std::numeric_limits<std::size_t>::max() / h ||
+        w * h > std::numeric_limits<std::size_t>::max() / ch || pixels.size() != w * h * ch)
+        throw std::invalid_argument("Texture pixel data size does not match dimensions and channels");
+    impl_->window.make_context_current();
+    GLuint texture = 0;
+    impl_->gl.GenTextures(1, &texture);
+    if (texture == 0) throw std::runtime_error("OpenGL failed to allocate texture");
+    const GLenum formats[] = {0, GL_RED, GL_RG, GL_RGB, GL_RGBA};
+    impl_->gl.BindTexture(GL_TEXTURE_2D, texture);
+    impl_->gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    impl_->gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    impl_->gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    impl_->gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    impl_->gl.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    impl_->gl.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(formats[channels]),
+        width, height, 0, formats[channels], GL_UNSIGNED_BYTE, pixels.data());
+    impl_->gl.PixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    impl_->gl.BindTexture(GL_TEXTURE_2D, 0);
+    const auto id = impl_->next_texture_id++;
+    impl_->textures.emplace(id, texture);
+    return id;
+}
+
+void Renderer::bind_texture(std::uint32_t texture_id, unsigned int unit) {
+    const auto found = impl_->textures.find(texture_id);
+    if (found == impl_->textures.end()) throw std::out_of_range("Unknown JUGRAPH texture id");
+    if (unit > 31) throw std::invalid_argument("Texture unit must be between 0 and 31");
+    impl_->window.make_context_current();
+    impl_->gl.ActiveTexture(GL_TEXTURE0 + unit);
+    impl_->gl.BindTexture(GL_TEXTURE_2D, found->second);
+}
+
+void Renderer::destroy_texture(std::uint32_t texture_id) {
+    const auto found = impl_->textures.find(texture_id);
+    if (found == impl_->textures.end()) throw std::out_of_range("Unknown JUGRAPH texture id");
+    impl_->window.make_context_current();
+    impl_->gl.DeleteTextures(1, &found->second);
+    impl_->textures.erase(found);
 }
 
 void Renderer::draw(std::uint32_t mesh_id, std::uint32_t shader_id) {
