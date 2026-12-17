@@ -48,7 +48,14 @@ constexpr GLenum GL_TEXTURE_MIN_FILTER = 0x2801;
 constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
 constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
 constexpr GLenum GL_TEXTURE_WRAP_T = 0x2803;
+constexpr GLenum GL_NEAREST = 0x2600;
 constexpr GLenum GL_LINEAR = 0x2601;
+constexpr GLenum GL_NEAREST_MIPMAP_NEAREST = 0x2700;
+constexpr GLenum GL_LINEAR_MIPMAP_NEAREST = 0x2701;
+constexpr GLenum GL_NEAREST_MIPMAP_LINEAR = 0x2702;
+constexpr GLenum GL_LINEAR_MIPMAP_LINEAR = 0x2703;
+constexpr GLenum GL_REPEAT = 0x2901;
+constexpr GLenum GL_MIRRORED_REPEAT = 0x8370;
 constexpr GLenum GL_CLAMP_TO_EDGE = 0x812F;
 constexpr GLenum GL_RED = 0x1903;
 constexpr GLenum GL_RG = 0x8227;
@@ -102,7 +109,8 @@ constexpr GLenum GL_TRUE = 1;
     X(void, ActiveTexture, (GLenum)) \
     X(void, TexParameteri, (GLenum, GLenum, GLint)) \
     X(void, TexImage2D, (GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*)) \
-    X(void, PixelStorei, (GLenum, GLint))
+    X(void, PixelStorei, (GLenum, GLint)) \
+    X(void, GenerateMipmap, (GLenum))
 
 struct GLApi {
 #define DECLARE(return_type, name, args) using name##Fn = return_type (JUGRAPH_GL_CALL*) args; name##Fn name = nullptr;
@@ -302,7 +310,7 @@ void Renderer::destroy_mesh(std::uint32_t mesh_id) {
     impl_->meshes.erase(found);
 }
 
-std::uint32_t Renderer::upload_texture(int width, int height, int channels, const std::vector<std::uint8_t>& pixels) {
+std::uint32_t Renderer::upload_texture(int width, int height, int channels, const std::vector<std::uint8_t>& pixels, int min_filter, int mag_filter, int wrap_s, int wrap_t) {
     if (width <= 0 || height <= 0) throw std::invalid_argument("Texture dimensions must be positive");
     if (channels < 1 || channels > 4) throw std::invalid_argument("Texture channels must be between 1 and 4");
     const auto w = static_cast<std::size_t>(width);
@@ -311,20 +319,44 @@ std::uint32_t Renderer::upload_texture(int width, int height, int channels, cons
     if (w > std::numeric_limits<std::size_t>::max() / h ||
         w * h > std::numeric_limits<std::size_t>::max() / ch || pixels.size() != w * h * ch)
         throw std::invalid_argument("Texture pixel data size does not match dimensions and channels");
+    const auto map_filter = [](int value, bool minification) -> GLenum {
+        switch (value) {
+            case 9728: return GL_NEAREST;
+            case 9729: return GL_LINEAR;
+            case 9984: if (minification) return GL_NEAREST_MIPMAP_NEAREST; break;
+            case 9985: if (minification) return GL_LINEAR_MIPMAP_NEAREST; break;
+            case 9986: if (minification) return GL_NEAREST_MIPMAP_LINEAR; break;
+            case 9987: if (minification) return GL_LINEAR_MIPMAP_LINEAR; break;
+        }
+        throw std::invalid_argument("Unsupported texture filter value");
+    };
+    const auto map_wrap = [](int value) -> GLenum {
+        switch (value) {
+            case 33071: return GL_CLAMP_TO_EDGE;
+            case 33648: return GL_MIRRORED_REPEAT;
+            case 10497: return GL_REPEAT;
+        }
+        throw std::invalid_argument("Unsupported texture wrap value");
+    };
+    const GLenum gl_min_filter = map_filter(min_filter, true);
+    const GLenum gl_mag_filter = map_filter(mag_filter, false);
+    const GLenum gl_wrap_s = map_wrap(wrap_s);
+    const GLenum gl_wrap_t = map_wrap(wrap_t);
     impl_->window.make_context_current();
     GLuint texture = 0;
     impl_->gl.GenTextures(1, &texture);
     if (texture == 0) throw std::runtime_error("OpenGL failed to allocate texture");
     const GLenum formats[] = {0, GL_RED, GL_RG, GL_RGB, GL_RGBA};
     impl_->gl.BindTexture(GL_TEXTURE_2D, texture);
-    impl_->gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    impl_->gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    impl_->gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    impl_->gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    impl_->gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(gl_min_filter));
+    impl_->gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(gl_mag_filter));
+    impl_->gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, static_cast<GLint>(gl_wrap_s));
+    impl_->gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, static_cast<GLint>(gl_wrap_t));
     impl_->gl.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
     impl_->gl.TexImage2D(GL_TEXTURE_2D, 0, static_cast<GLint>(formats[channels]),
         width, height, 0, formats[channels], GL_UNSIGNED_BYTE, pixels.data());
     impl_->gl.PixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    if (min_filter >= 9984 && min_filter <= 9987) impl_->gl.GenerateMipmap(GL_TEXTURE_2D);
     impl_->gl.BindTexture(GL_TEXTURE_2D, 0);
     const auto id = impl_->next_texture_id++;
     impl_->textures.emplace(id, texture);
