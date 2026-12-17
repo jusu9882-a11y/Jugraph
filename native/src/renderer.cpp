@@ -77,6 +77,7 @@ constexpr GLenum GL_TRUE = 1;
     X(void, DeleteBuffers, (GLsizei, const GLuint*)) \
     X(void, EnableVertexAttribArray, (GLuint)) \
     X(void, VertexAttribPointer, (GLuint, GLint, GLenum, GLboolean, GLsizei, const void*)) \
+    X(void, VertexAttribIPointer, (GLuint, GLint, GLenum, GLsizei, const void*)) \
     X(GLuint, CreateShader, (GLenum)) \
     X(void, ShaderSource, (GLuint, GLsizei, const GLchar* const*, const GLint*)) \
     X(void, CompileShader, (GLuint)) \
