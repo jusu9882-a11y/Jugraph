@@ -1,6 +1,7 @@
 #pragma once
 
 #include "jugraph/geometry.hpp"
+#include "jugraph/math.hpp"
 #include "jugraph/window.hpp"
 
 #include <cstdint>
@@ -26,6 +27,7 @@ public:
     std::uint32_t upload_mesh(const Mesh& mesh);
     void destroy_mesh(std::uint32_t mesh_id);
     void draw(std::uint32_t mesh_id, std::uint32_t shader_id);
+    void set_uniform_mat4(std::uint32_t shader_id, const std::string& name, const Mat4& value);
 
 private:
     struct Impl;
