@@ -521,3 +521,99 @@ def test_load_gltf_scene_rejects_duplicate_skin_joints(tmp_path):
     path.write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(ValueError, match="duplicate joints"):
         load_gltf_scene(path)
+
+
+def _add_skin_attributes(document, binary, joints, weights, joint_component=5121, weight_component=5126, normalized=False):
+    binary += b"\\0" * ((4 - len(binary) % 4) % 4)
+    joint_offset = len(binary)
+    joint_format = "B" if joint_component == 5121 else "H"
+    binary += struct.pack("<" + joint_format * 12, *(value for row in joints for value in row))
+    weight_offset = len(binary)
+    if weight_component == 5126:
+        weight_format = "f"
+    elif weight_component == 5121:
+        weight_format = "B"
+    else:
+        weight_format = "H"
+    binary += struct.pack("<" + weight_format * 12, *(value for row in weights for value in row))
+    for offset, size in ((joint_offset, len(joints) * 4 * struct.calcsize("<" + joint_format)),
+                         (weight_offset, len(weights) * 4 * struct.calcsize("<" + weight_format))):
+        document["bufferViews"].append({"buffer": 0, "byteOffset": offset, "byteLength": size})
+    document["accessors"].extend([
+        {"bufferView": len(document["bufferViews"]) - 2, "componentType": joint_component,
+         "count": len(joints), "type": "VEC4"},
+        {"bufferView": len(document["bufferViews"]) - 1, "componentType": weight_component,
+         "count": len(weights), "type": "VEC4", "normalized": normalized},
+    ])
+    attributes = document["meshes"][0]["primitives"][0]["attributes"]
+    attributes["JOINTS_0"] = len(document["accessors"]) - 2
+    attributes["WEIGHTS_0"] = len(document["accessors"]) - 1
+    document["buffers"][0]["byteLength"] = len(binary)
+    document["buffers"][0]["uri"] = (
+        "data:application/octet-stream;base64," + base64.b64encode(binary).decode("ascii")
+    )
+
+
+def test_load_gltf_imports_four_joint_influences_and_normalizes_weights(tmp_path):
+    document, binary = _triangle_document()
+    _add_skin_attributes(
+        document, binary,
+        [(0, 1, 2, 0), (1, 0, 0, 0), (2, 1, 0, 0)],
+        [(2.0, 3.0, 5.0, 0.0), (1.0, 0.0, 0.0, 0.0), (1.0, 1.0, 0.0, 0.0)],
+    )
+    path = tmp_path / "skinned.gltf"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    mesh = load_gltf(path)[0]
+    assert tuple(mesh.vertices[0].joints) == (0, 1, 2, 0)
+    assert (mesh.vertices[0].weights.x, mesh.vertices[0].weights.y,
+            mesh.vertices[0].weights.z, mesh.vertices[0].weights.w) == pytest.approx((0.2, 0.3, 0.5, 0.0))
+    assert mesh.vertices[1].weights.x == pytest.approx(1.0)
+
+
+def test_load_gltf_imports_normalized_unsigned_byte_weights(tmp_path):
+    document, binary = _triangle_document()
+    _add_skin_attributes(
+        document, binary,
+        [(0, 0, 0, 0)] * 3,
+        [(255, 0, 0, 0)] * 3,
+        joint_component=5121, weight_component=5121, normalized=True,
+    )
+    path = tmp_path / "normalized-skin.gltf"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    mesh = load_gltf(path)[0]
+    assert mesh.vertices[0].weights.x == pytest.approx(1.0)
+
+
+def test_load_gltf_requires_joint_and_weight_attributes_together(tmp_path):
+    document, binary = _triangle_document()
+    document["buffers"][0]["uri"] = (
+        "data:application/octet-stream;base64," + base64.b64encode(binary).decode("ascii")
+    )
+    document["meshes"][0]["primitives"][0]["attributes"]["JOINTS_0"] = 0
+    path = tmp_path / "incomplete-skin.gltf"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError, match="provided together"):
+        load_gltf(path)
+
+
+def test_load_gltf_rejects_integer_weights_without_normalization(tmp_path):
+    document, binary = _triangle_document()
+    _add_skin_attributes(
+        document, binary, [(0, 0, 0, 0)] * 3, [(255, 0, 0, 0)] * 3,
+        joint_component=5121, weight_component=5121, normalized=False,
+    )
+    path = tmp_path / "unnormalized-skin.gltf"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError, match="must be normalized"):
+        load_gltf(path)
+
+
+def test_load_gltf_rejects_zero_total_vertex_skin_weight(tmp_path):
+    document, binary = _triangle_document()
+    _add_skin_attributes(
+        document, binary, [(0, 0, 0, 0)] * 3, [(0.0, 0.0, 0.0, 0.0)] * 3,
+    )
+    path = tmp_path / "zero-weight-skin.gltf"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError, match="positive total weight"):
+        load_gltf(path)
