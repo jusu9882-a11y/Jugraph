@@ -11,7 +11,7 @@ import json
 import math
 import struct
 
-from ._native import Mesh, Vec2, Vec3, Vertex
+from ._native import Mesh, Vec2, Vec3, Vec4, Vertex
 
 
 _COMPONENTS = {
