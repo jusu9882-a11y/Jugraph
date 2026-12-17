@@ -295,6 +295,12 @@ std::uint32_t Renderer::upload_mesh(const Mesh& mesh) {
     impl_->gl.EnableVertexAttribArray(2);
     impl_->gl.VertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, static_cast<GLsizei>(sizeof(Vertex)),
         reinterpret_cast<const void*>(offsetof(Vertex, uv)));
+    impl_->gl.EnableVertexAttribArray(3);
+    impl_->gl.VertexAttribIPointer(3, 4, GL_UNSIGNED_INT, static_cast<GLsizei>(sizeof(Vertex)),
+        reinterpret_cast<const void*>(offsetof(Vertex, joints)));
+    impl_->gl.EnableVertexAttribArray(4);
+    impl_->gl.VertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, static_cast<GLsizei>(sizeof(Vertex)),
+        reinterpret_cast<const void*>(offsetof(Vertex, weights)));
     impl_->gl.BindVertexArray(0);
     const auto id = impl_->next_mesh_id++;
     impl_->meshes.emplace(id, gpu);
