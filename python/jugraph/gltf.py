@@ -194,6 +194,31 @@ def load_gltf(path):
             )
             if position_type != 5126:
                 raise ValueError(f"{label}: POSITION must use FLOAT components")
+
+            if "JOINTS_1" in attributes or "WEIGHTS_1" in attributes:
+                raise ValueError(f"{label}: only the first four skin influences are supported")
+            has_joints = "JOINTS_0" in attributes
+            has_weights = "WEIGHTS_0" in attributes
+            if has_joints != has_weights:
+                raise ValueError(f"{label}: JOINTS_0 and WEIGHTS_0 must be provided together")
+            joint_values = weight_values = None
+            if has_joints:
+                joint_values, joint_type = _accessor_values(
+                    document, buffers, attributes["JOINTS_0"], "VEC4", label
+                )
+                weight_values, weight_type = _accessor_values(
+                    document, buffers, attributes["WEIGHTS_0"], "VEC4", label
+                )
+                joint_accessor = document["accessors"][attributes["JOINTS_0"]]
+                weight_accessor = document["accessors"][attributes["WEIGHTS_0"]]
+                if joint_type not in (5121, 5123) or joint_accessor.get("normalized", False):
+                    raise ValueError(f"{label}: JOINTS_0 must use unnormalized UNSIGNED_BYTE or UNSIGNED_SHORT")
+                if weight_type not in (5126, 5121, 5123):
+                    raise ValueError(f"{label}: WEIGHTS_0 must use FLOAT or normalized unsigned integers")
+                if weight_type != 5126 and not weight_accessor.get("normalized", False):
+                    raise ValueError(f"{label}: integer WEIGHTS_0 must be normalized")
+                if len(joint_values) != len(positions) or len(weight_values) != len(positions):
+                    raise ValueError(f"{label}: skin attribute counts must match POSITION")
             normals = None
             if "NORMAL" in attributes:
                 normals, normal_type = _accessor_values(
@@ -212,7 +237,16 @@ def load_gltf(path):
             for index, position in enumerate(positions):
                 normal = Vec3(*normals[index]) if normals is not None else Vec3()
                 uv = Vec2(*uvs[index]) if uvs is not None else Vec2()
-                vertices.append(Vertex(Vec3(*position), normal, uv))
+                vertex = Vertex(Vec3(*position), normal, uv)
+                if joint_values is not None:
+                    joints = tuple(int(value) for value in joint_values[index])
+                    weights = tuple(float(value) for value in weight_values[index])
+                    total_weight = sum(weights)
+                    if total_weight <= 1e-12:
+                        raise ValueError(f"{label}: each skinned vertex must have a positive total weight")
+                    vertex.joints = joints
+                    vertex.weights = Vec4(*(value / total_weight for value in weights))
+                vertices.append(vertex)
             if "indices" in primitive:
                 indices_data, index_type = _accessor_values(
                     document, buffers, primitive["indices"], "SCALAR", label
