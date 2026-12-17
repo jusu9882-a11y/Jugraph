@@ -122,7 +122,14 @@ def load_gltf_scene(path, scene_index=None):
                 document, buffers, attrs["POSITION"], "VEC3",
                 f"{source}: mesh {mesh_index}, primitive {primitive_index}",
             )
-            if positions:
+            has_indices = True
+            if "indices" in primitive:
+                index_values, _ = _accessor_values(
+                    document, buffers, primitive["indices"], "SCALAR",
+                    f"{source}: mesh {mesh_index}, primitive {primitive_index}",
+                )
+                has_indices = bool(index_values)
+            if positions and has_indices:
                 if cursor >= len(meshes):
                     raise ValueError(f"{source}: decoded mesh mapping is inconsistent")
                 primitive_meshes.append(meshes[cursor])
@@ -173,20 +180,14 @@ def load_gltf_scene(path, scene_index=None):
         roots = [i for i, parent in enumerate(parents) if parent is None]
 
     root = SceneNode("glTF Scene")
+    selected_roots = set()
     for node_index in roots:
         if not isinstance(node_index, int) or node_index < 0 or node_index >= len(nodes):
             raise ValueError(f"{source}: scene contains an invalid root node index")
+        if node_index in selected_roots:
+            raise ValueError(f"{source}: scene contains a duplicate root node")
+        selected_roots.add(node_index)
         if parents[node_index] is not None:
             raise ValueError(f"{source}: scene root node already has a parent")
         root.add_child(nodes[node_index])
-
-    visited, stack = set(), list(root.children)
-    while stack:
-        node = stack.pop()
-        if id(node) in visited:
-            raise ValueError(f"{source}: node hierarchy contains a cycle or duplicate reference")
-        visited.add(id(node))
-        stack.extend(node.children)
-    if len(visited) != len(nodes):
-        raise ValueError(f"{source}: node hierarchy contains a detached cycle or unreachable node")
     return GLTFScene(root=root, meshes=meshes)
