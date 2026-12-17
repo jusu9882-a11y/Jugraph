@@ -75,6 +75,9 @@ def test_draw_scene_submits_each_node_with_world_mvp():
         def set_uniform_int(self, *args):
             pass
 
+        def set_uniform_vec3(self, *args):
+            pass
+
         def draw(self, mesh_id, shader_id):
             self.draws.append((mesh_id, shader_id))
 
@@ -191,6 +194,12 @@ def test_draw_scene_optionally_uploads_world_model_matrix():
 
         def set_uniform_mat4(self, shader_id, name, matrix):
             self.uniforms.append((shader_id, name, matrix))
+
+        def set_uniform_int(self, *args):
+            pass
+
+        def set_uniform_vec3(self, *args):
+            pass
 
         def draw(self, mesh_id, shader_id):
             self.draws.append((mesh_id, shader_id))
