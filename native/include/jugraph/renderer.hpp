@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 #include <unordered_map>
 
 namespace jugraph {
@@ -26,6 +27,9 @@ public:
     void destroy_shader(std::uint32_t shader_id);
     std::uint32_t upload_mesh(const Mesh& mesh);
     void destroy_mesh(std::uint32_t mesh_id);
+    std::uint32_t upload_texture(int width, int height, int channels, const std::vector<std::uint8_t>& pixels);
+    void bind_texture(std::uint32_t texture_id, unsigned int unit = 0);
+    void destroy_texture(std::uint32_t texture_id);
     void draw(std::uint32_t mesh_id, std::uint32_t shader_id);
     void set_uniform_mat4(std::uint32_t shader_id, const std::string& name, const Mat4& value);
     void set_uniform_vec3(std::uint32_t shader_id, const std::string& name, const Vec3& value);
