@@ -150,6 +150,10 @@ def test_draw_scene_uploads_material_and_light_uniforms():
             self.calls.append(("vec4", args))
         def set_uniform_float(self, *args):
             self.calls.append(("float", args))
+        def set_uniform_int(self, *args):
+            self.calls.append(("int", args))
+        def bind_texture(self, *args):
+            self.calls.append(("bind", args))
         def draw(self, *args):
             self.calls.append(("draw", args))
 
@@ -168,7 +172,7 @@ def test_draw_scene_uploads_material_and_light_uniforms():
     assert names == [
         "u_light_direction", "u_light_color", "u_light_intensity",
         "u_ambient_color", "u_ambient_intensity",
-        "u_base_color", "u_roughness", "u_metallic",
+        "u_base_color", "u_roughness", "u_metallic", "u_emissive_factor",
     ]
     assert renderer.calls[-1] == ("draw", (3, 9))
 
@@ -231,6 +235,15 @@ def test_draw_scene_renders_all_mesh_handles_on_a_node():
             self.colors.append(value)
 
         def set_uniform_float(self, *args):
+            pass
+
+        def set_uniform_vec3(self, *args):
+            pass
+
+        def set_uniform_int(self, *args):
+            pass
+
+        def bind_texture(self, *args):
             pass
 
         def draw(self, mesh_id, shader_id):
