@@ -2,6 +2,7 @@
 #include "jugraph/math.hpp"
 #include "jugraph/geometry.hpp"
 #include "jugraph/window.hpp"
+#include "jugraph/renderer.hpp"
 
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -10,6 +11,16 @@ namespace py = pybind11;
 
 PYBIND11_MODULE(_native, module) {
     module.doc() = "JUGRAPH native C++ foundation";
+
+    py::class_<jugraph::Renderer>(module, "Renderer")
+        .def(py::init<jugraph::Window&>(), py::arg("window"), py::keep_alive<1, 2>())
+        .def("set_viewport", &jugraph::Renderer::set_viewport, py::arg("x"), py::arg("y"), py::arg("width"), py::arg("height"))
+        .def("clear", &jugraph::Renderer::clear, py::arg("red"), py::arg("green"), py::arg("blue"), py::arg("alpha") = 1.0F)
+        .def("create_shader", &jugraph::Renderer::create_shader, py::arg("vertex_source"), py::arg("fragment_source"))
+        .def("destroy_shader", &jugraph::Renderer::destroy_shader, py::arg("shader_id"))
+        .def("upload_mesh", &jugraph::Renderer::upload_mesh, py::arg("mesh"))
+        .def("destroy_mesh", &jugraph::Renderer::destroy_mesh, py::arg("mesh_id"))
+        .def("draw", &jugraph::Renderer::draw, py::arg("mesh_id"), py::arg("shader_id"));
 
     py::class_<jugraph::Window>(module, "Window")
         .def(py::init<int, int, std::string>(), py::arg("width"), py::arg("height"), py::arg("title") = "JUGRAPH")
