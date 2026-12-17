@@ -17,3 +17,9 @@ def test_window_rejects_non_positive_dimensions_before_display_initialization(wi
 def test_window_rejects_empty_title_before_display_initialization():
     with pytest.raises(ValueError, match="title must not be empty"):
         jugraph.Window(1280, 720, "")
+
+
+
+def test_renderer_type_is_exported_without_opening_a_display():
+    assert hasattr(jugraph, "Renderer")
+    assert callable(jugraph.Renderer)
