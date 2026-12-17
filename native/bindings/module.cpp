@@ -20,7 +20,8 @@ PYBIND11_MODULE(_native, module) {
         .def("destroy_shader", &jugraph::Renderer::destroy_shader, py::arg("shader_id"))
         .def("upload_mesh", &jugraph::Renderer::upload_mesh, py::arg("mesh"))
         .def("destroy_mesh", &jugraph::Renderer::destroy_mesh, py::arg("mesh_id"))
-        .def("draw", &jugraph::Renderer::draw, py::arg("mesh_id"), py::arg("shader_id"));
+        .def("draw", &jugraph::Renderer::draw, py::arg("mesh_id"), py::arg("shader_id"))
+        .def("set_uniform_mat4", &jugraph::Renderer::set_uniform_mat4, py::arg("shader_id"), py::arg("name"), py::arg("value"));
 
     py::class_<jugraph::Window>(module, "Window")
         .def(py::init<int, int, std::string>(), py::arg("width"), py::arg("height"), py::arg("title") = "JUGRAPH")
