@@ -126,6 +126,44 @@ drawn = jugraph.draw_scene(renderer, root, camera, shader_id)  # returns 1
 
 Transforms compose as translation × Z rotation × Y rotation × X rotation × scale. Set `node.mesh_id` to a mesh handle returned by `Renderer.upload_mesh()`, then call `draw_scene(renderer, root, camera, shader_id)` each frame. The traversal updates the `u_mvp` matrix and draws each assigned mesh without re-uploading it. Scene nodes support reparenting and reject cycles. Camera view matrices use a right-handed look-at convention; projection matrices use a perspective frustum.
 
+## Materials, lighting, and transformed normals
+
+The scene layer exposes `Material`, `DirectionalLight`, and `AmbientLight`.
+When using materials or lights, the linked GLSL program must declare the
+matching uniforms documented by `draw_scene`. For correct lighting when
+objects rotate or use non-uniform scale, request the world model matrix:
+
+```python
+jugraph.draw_scene(
+    renderer,
+    root,
+    camera,
+    shader_id,
+    directional_light=jugraph.DirectionalLight(),
+    ambient_light=jugraph.AmbientLight(),
+    model_uniform_name="u_model",
+)
+```
+
+A vertex shader can transform normals with the inverse-transpose model matrix:
+
+```glsl
+#version 330 core
+layout (location = 0) in vec3 position;
+layout (location = 1) in vec3 normal;
+uniform mat4 u_mvp;
+uniform mat4 u_model;
+out vec3 world_normal;
+void main() {
+    gl_Position = u_mvp * vec4(position, 1.0);
+    world_normal = normalize(mat3(transpose(inverse(u_model))) * normal);
+}
+```
+
+This provides the correct normal direction under non-uniform scaling. The
+fragment shader remains responsible for its lighting equation; JUGRAPH currently
+provides the uniform data and rendering calls, not a built-in PBR shader.
+
 ## Roadmap
 
 1. Foundation and native/Python bridge — complete
