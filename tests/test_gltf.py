@@ -425,3 +425,15 @@ def test_load_gltf_scene_rejects_invalid_texture_reference(tmp_path):
     path.write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(ValueError, match="texture index"):
         load_gltf_scene(path)
+
+
+def test_load_gltf_scene_reads_external_image_and_infers_mime_type(tmp_path):
+    path = _write_scene_gltf(tmp_path, [{"name": "ExternalImage"}])
+    image_bytes = b"external-image-data"
+    (tmp_path / "albedo.png").write_bytes(image_bytes)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["images"] = [{"uri": "albedo.png"}]
+    path.write_text(json.dumps(document), encoding="utf-8")
+    scene = load_gltf_scene(path)
+    assert scene.images[0].data == image_bytes
+    assert scene.images[0].mime_type == "image/png"
