@@ -341,6 +341,7 @@ def load_gltf_scene(path, scene_index=None):
         if not isinstance(name, str) or not name:
             raise ValueError(f"{source}: node {index} has an invalid name")
         node = SceneNode(name, _transform(desc, f"{source}: node {index}"))
+        node.gltf_node_index = index
         mesh_index = desc.get("mesh")
         if mesh_index is not None:
             if (not isinstance(mesh_index, int) or isinstance(mesh_index, bool)
