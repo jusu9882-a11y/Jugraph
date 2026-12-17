@@ -124,10 +124,18 @@ def load_gltf_animations(path, scene):
 
         tracks = []
         for entry in node_channels.values():
-            frames = [
-                Keyframe(time_value, **channels_at_time)
-                for time_value, channels_at_time in sorted(entry["frames"].items())
-            ]
+            frames = []
+            for time_value, channels_at_time in sorted(entry["frames"].items()):
+                # glTF calls the translation channel "translation"; JUGRAPH's
+                # Transform and Keyframe APIs call the same value "position".
+                keyframe_channels = {}
+                if "translation" in channels_at_time:
+                    keyframe_channels["position"] = channels_at_time["translation"]
+                if "rotation" in channels_at_time:
+                    keyframe_channels["rotation"] = channels_at_time["rotation"]
+                if "scale" in channels_at_time:
+                    keyframe_channels["scale"] = channels_at_time["scale"]
+                frames.append(Keyframe(time_value, **keyframe_channels))
             tracks.append(AnimationTrack(entry["node"], frames))
         if tracks:
             clips.append(AnimationClip(tracks))
