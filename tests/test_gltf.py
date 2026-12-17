@@ -524,7 +524,7 @@ def test_load_gltf_scene_rejects_duplicate_skin_joints(tmp_path):
 
 
 def _add_skin_attributes(document, binary, joints, weights, joint_component=5121, weight_component=5126, normalized=False):
-    binary += b"\\0" * ((4 - len(binary) % 4) % 4)
+    binary += b"\0" * ((4 - len(binary) % 4) % 4)
     joint_offset = len(binary)
     joint_format = "B" if joint_component == 5121 else "H"
     binary += struct.pack("<" + joint_format * 12, *(value for row in joints for value in row))
