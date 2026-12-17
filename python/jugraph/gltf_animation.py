@@ -57,8 +57,11 @@ def load_gltf_animations(path, scene):
             node_by_index[node_index] = node
         stack.extend(node.children)
 
+    animations = document.get("animations", [])
+    if not isinstance(animations, list):
+        raise ValueError(f"{source}: animations must be an array")
     clips = []
-    for animation_index, animation in enumerate(document.get("animations", [])):
+    for animation_index, animation in enumerate(animations):
         label = f"{source}: animation {animation_index}"
         if not isinstance(animation, dict):
             raise ValueError(f"{label} must be an object")
@@ -67,7 +70,6 @@ def load_gltf_animations(path, scene):
         if not isinstance(samplers, list) or not isinstance(channels, list):
             raise ValueError(f"{label} samplers and channels must be arrays")
         channel_samples = {}
-        channel_modes = {}
         for channel_index, channel in enumerate(channels):
             channel_label = f"{label}, channel {channel_index}"
             if not isinstance(channel, dict) or not isinstance(channel.get("target"), dict):
@@ -112,7 +114,6 @@ def load_gltf_animations(path, scene):
                 converted.append(_rotation_to_euler(value, channel_label) if path_name == "rotation"
                                  else Vec3(*value))
             channel_samples[key] = (node, time_values, converted)
-            channel_modes[key] = path_name
 
         node_channels = {}
         for (node_index, path_name), (node, times, values) in channel_samples.items():
