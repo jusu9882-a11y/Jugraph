@@ -477,7 +477,19 @@ def load_gltf_scene(path, scene_index=None):
             if node is not None:
                 if node.gltf_mesh_index is None:
                     raise ValueError(f"{source}: node {node_index} has a skin but no mesh")
-                node.skin = skins[skin_index]
+                skin = skins[skin_index]
+                for primitive_index, mesh in enumerate(node.meshes):
+                    for vertex_index, vertex in enumerate(mesh.vertices):
+                        weights = vertex.weights
+                        total_weight = weights.x + weights.y + weights.z + weights.w
+                        if total_weight > 1e-12 and any(
+                            joint_index >= len(skin.joints) for joint_index in vertex.joints
+                        ):
+                            raise ValueError(
+                                f"{source}: node {node_index} primitive {primitive_index} "
+                                f"vertex {vertex_index} references a joint outside skin {skin_index}"
+                            )
+                node.skin = skin
                 node.gltf_skin_index = skin_index
 
     return GLTFScene(
