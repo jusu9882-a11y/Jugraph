@@ -131,7 +131,7 @@ def save_obj(mesh, path):
         lines.append("f " + " ".join(face))
     try:
         destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+        with destination.open("w", encoding="utf-8", newline="\n") as output:\n            output.write("\n".join(lines) + "\n")
     except OSError as exc:
         raise OSError(f"Unable to write OBJ file {destination}: {exc}") from exc
     return destination
