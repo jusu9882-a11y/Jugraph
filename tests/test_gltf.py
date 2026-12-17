@@ -120,3 +120,24 @@ def test_load_gltf_rejects_non_v2_document(tmp_path):
     path.write_text(json.dumps({"asset": {"version": "1.0"}}), encoding="utf-8")
     with pytest.raises(ValueError, match="glTF 2.0"):
         load_gltf(path)
+
+
+def test_load_gltf_reads_external_buffer_and_returns_each_primitive(tmp_path):
+    document, binary = _triangle_document()
+    document["buffers"][0]["uri"] = "mesh.bin"
+    document["meshes"][0]["primitives"].append(
+        {"attributes": {"POSITION": 0}, "indices": 3}
+    )
+    (tmp_path / "mesh.bin").write_bytes(binary)
+    path = tmp_path / "external.gltf"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    meshes = load_gltf(path)
+    assert len(meshes) == 2
+    assert all(mesh.triangle_count == 1 for mesh in meshes)
+
+
+def test_load_gltf_rejects_truncated_glb_header(tmp_path):
+    path = tmp_path / "truncated.glb"
+    path.write_bytes(b"glTF")
+    with pytest.raises(ValueError, match="header is truncated"):
+        load_gltf(path)
