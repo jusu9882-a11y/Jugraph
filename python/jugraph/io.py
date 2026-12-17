@@ -29,9 +29,9 @@ def _resolve_index(token, count, path, line_number, kind):
     return resolved
 
 
-def _triangulate_face(face, positions, path, line_number):
+def _triangulate_face(face, vertices, path, line_number):
     """Triangulate a simple planar polygon with ear clipping."""
-    points = [positions[index] for index in face]
+    points = [vertices[index].position for index in face]
     normal = Vec3()
     for current, following in zip(points, points[1:] + points[:1]):
         normal.x += (current.y - following.y) * (current.z + following.z)
@@ -170,7 +170,7 @@ def load_obj(path):
                     vertices.append(Vertex(position, normal, uv))
                     missing_normal_vertices.append(n_index is None)
                 face.append(vertex_index)
-            for triangle in _triangulate_face(face, positions, source, line_number):
+            for triangle in _triangulate_face(face, vertices, source, line_number):
                 indices.extend(triangle)
 
     if not indices:
