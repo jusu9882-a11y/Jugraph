@@ -61,3 +61,54 @@ def test_camera_view_projection_and_look_at():
 def test_camera_rejects_invalid_aspect():
     with pytest.raises(ValueError, match="aspect"):
         jugraph.Camera(aspect=0.0)
+
+
+def test_draw_scene_submits_each_node_with_world_mvp():
+    class FakeRenderer:
+        def __init__(self):
+            self.uniforms = []
+            self.draws = []
+
+        def set_uniform_mat4(self, shader_id, name, matrix):
+            self.uniforms.append((shader_id, name, matrix))
+
+        def draw(self, mesh_id, shader_id):
+            self.draws.append((mesh_id, shader_id))
+
+    root = jugraph.SceneNode("root", jugraph.Transform(position=jugraph.Vec3(1, 0, 0)))
+    first = jugraph.SceneNode("first", jugraph.Transform(position=jugraph.Vec3(0, 2, 0)))
+    second = jugraph.SceneNode("second")
+    first.mesh_id = 11
+    second.mesh_id = 12
+    root.add_child(first)
+    root.add_child(second)
+    camera = jugraph.Camera(aspect=1.0)
+    renderer = FakeRenderer()
+
+    count = jugraph.draw_scene(renderer, root, camera, 7)
+
+    assert count == 2
+    assert renderer.draws == [(11, 7), (12, 7)]
+    assert [item[1] for item in renderer.uniforms] == ["u_mvp", "u_mvp"]
+    assert renderer.uniforms[0][2].at(0, 3) == pytest.approx(1.0)
+    assert renderer.uniforms[0][2].at(1, 3) == pytest.approx(2.0)
+
+
+def test_draw_scene_skips_nodes_without_meshes():
+    class FakeRenderer:
+        def set_uniform_mat4(self, *args):
+            raise AssertionError("No mesh means no uniform update")
+
+        def draw(self, *args):
+            raise AssertionError("No mesh means no draw call")
+
+    root = jugraph.SceneNode()
+    root.add_child(jugraph.SceneNode())
+    assert jugraph.draw_scene(FakeRenderer(), root, jugraph.Camera(), 1) == 0
+
+
+def test_draw_scene_rejects_invalid_root_and_uniform_name():
+    with pytest.raises(TypeError, match="root"):
+        jugraph.draw_scene(object(), object(), jugraph.Camera(), 1)
+    with pytest.raises(ValueError, match="Uniform"):
+        jugraph.draw_scene(object(), jugraph.SceneNode(), jugraph.Camera(), 1, "")
