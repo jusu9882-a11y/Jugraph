@@ -1,0 +1,35 @@
+#pragma once
+
+#include "jugraph/geometry.hpp"
+#include "jugraph/window.hpp"
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <unordered_map>
+
+namespace jugraph {
+
+class Renderer final {
+public:
+    explicit Renderer(Window& window);
+    ~Renderer();
+    Renderer(const Renderer&) = delete;
+    Renderer& operator=(const Renderer&) = delete;
+    Renderer(Renderer&&) = delete;
+    Renderer& operator=(Renderer&&) = delete;
+
+    void set_viewport(int x, int y, int width, int height);
+    void clear(float red, float green, float blue, float alpha = 1.0F);
+    std::uint32_t create_shader(const std::string& vertex_source, const std::string& fragment_source);
+    void destroy_shader(std::uint32_t shader_id);
+    std::uint32_t upload_mesh(const Mesh& mesh);
+    void destroy_mesh(std::uint32_t mesh_id);
+    void draw(std::uint32_t mesh_id, std::uint32_t shader_id);
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace jugraph
