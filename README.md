@@ -225,8 +225,11 @@ primitive meshes are exposed as CPU Mesh objects; upload them with
 primitive in node.materials. Upload all node primitives with
 `jugraph.upload_gltf_scene(renderer, scene)`; it returns the GPU handles and
 assigns them to each node for multi-primitive rendering through
-`jugraph.draw_scene`. Texture images/samplers, material texture bindings,
-skins, morph targets, and imported animation remain future milestones.
+`jugraph.draw_scene`. Image payloads (external, data URI, or bufferView), sampler settings, and
+base-color/metallic-roughness/normal/occlusion/emissive texture references are
+also exposed as GLTFImage, GLTFTexture, and GLTFTextureInfo metadata. The
+current OpenGL renderer does not yet create GPU texture objects or sample them
+in shaders. Skins, morph targets, and imported animation remain future work.
 
 ## Keyframe animation
 
