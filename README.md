@@ -6,7 +6,7 @@ JUGRAPH is a Python-first 3D graphics library backed by a native C++ core. The i
 
 ## Project status
 
-JUGRAPH has completed its initial foundation, 3D math, and geometry work. **Phase 3 is in progress.** The current renderer foundation creates and manages desktop windows with OpenGL 3.3 contexts on Windows and Linux. The renderer now exposes OpenGL viewport/clear operations, depth testing, GLSL shader compilation/linking, indexed GPU mesh upload, mesh draw calls, and Mat4 shader uniforms for model/view/projection transforms. A scene graph, hierarchical transforms, perspective cameras, and scene-to-renderer draw traversal are implemented.
+JUGRAPH has completed its initial foundation, 3D math, and geometry work. **Phase 3 is in progress.** The renderer foundation creates desktop windows with OpenGL 3.3 contexts on Windows and Linux. It exposes viewport/clear operations, depth testing, GLSL shader compilation/linking, indexed GPU mesh upload, draw calls, and matrix/scalar/vector uniforms. A scene graph, hierarchical transforms, perspective cameras, per-node materials, directional lights, ambient lights, and scene-to-renderer draw traversal are implemented. Material roughness and metallic values are exposed for the later physically based rendering pipeline; the initial lighting shader uses base colour and diffuse/ambient light.
 
 ## Development requirements
 
