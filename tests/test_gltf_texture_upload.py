@@ -110,8 +110,8 @@ def test_draw_scene_binds_material_textures_and_sampler_uniforms():
         def bind_texture(self, texture_id, unit):
             self.calls.append(("bind", texture_id, unit))
 
-        def set_uniform_int(self, shader_id, name, unit):
-            self.calls.append(("sampler", name, unit))
+        def set_uniform_int(self, shader_id, name, value):
+            self.calls.append(("sampler", name, value))
 
         def draw(self, *args):
             pass
@@ -119,8 +119,13 @@ def test_draw_scene_binds_material_textures_and_sampler_uniforms():
     renderer = DrawRenderer()
     assert draw_scene(renderer, scene.root, Camera(), 1) == 1
     assert renderer.calls == [
+        ("sampler", "u_has_base_color_texture", 1),
         ("bind", 10, 0), ("sampler", "u_base_color_texture", 0),
+        ("sampler", "u_has_metallic_roughness_texture", 0),
+        ("sampler", "u_has_normal_texture", 1),
         ("bind", 11, 2), ("sampler", "u_normal_texture", 2),
+        ("sampler", "u_has_occlusion_texture", 0),
+        ("sampler", "u_has_emissive_texture", 1),
         ("bind", 12, 4), ("sampler", "u_emissive_texture", 4),
     ]
 
