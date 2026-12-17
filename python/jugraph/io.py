@@ -29,6 +29,80 @@ def _resolve_index(token, count, path, line_number, kind):
     return resolved
 
 
+def _triangulate_face(face, positions, path, line_number):
+    """Triangulate a simple planar polygon with ear clipping."""
+    points = [positions[index] for index in face]
+    normal = Vec3()
+    for current, following in zip(points, points[1:] + points[:1]):
+        normal.x += (current.y - following.y) * (current.z + following.z)
+        normal.y += (current.z - following.z) * (current.x + following.x)
+        normal.z += (current.x - following.x) * (current.y + following.y)
+    components = (abs(normal.x), abs(normal.y), abs(normal.z))
+    dominant = components.index(max(components))
+    if max(components) <= 1e-12:
+        raise ValueError(f"{path}:{line_number}: cannot triangulate a degenerate polygon")
+
+    if dominant == 0:
+        projected = [(point.y, point.z) for point in points]
+    elif dominant == 1:
+        projected = [(point.x, point.z) for point in points]
+    else:
+        projected = [(point.x, point.y) for point in points]
+
+    area_twice = sum(
+        current[0] * following[1] - following[0] * current[1]
+        for current, following in zip(projected, projected[1:] + projected[:1])
+    )
+    if abs(area_twice) <= 1e-12:
+        raise ValueError(f"{path}:{line_number}: cannot triangulate a zero-area polygon")
+    orientation = 1.0 if area_twice > 0.0 else -1.0
+    remaining = list(range(len(face)))
+    triangles = []
+
+    def cross2(a, b, c):
+        return ((b[0] - a[0]) * (c[1] - a[1])
+                - (b[1] - a[1]) * (c[0] - a[0]))
+
+    def inside_triangle(point, a, b, c):
+        epsilon = 1e-12
+        return (
+            orientation * cross2(a, b, point) >= -epsilon
+            and orientation * cross2(b, c, point) >= -epsilon
+            and orientation * cross2(c, a, point) >= -epsilon
+        )
+
+    while len(remaining) > 3:
+        ear_found = False
+        for offset, current_index in enumerate(remaining):
+            previous_index = remaining[offset - 1]
+            next_index = remaining[(offset + 1) % len(remaining)]
+            a = projected[previous_index]
+            b = projected[current_index]
+            d = projected[next_index]
+            corner = orientation * cross2(a, b, d)
+            if corner <= 1e-12:
+                continue
+            if any(
+                inside_triangle(projected[candidate], a, b, d)
+                for candidate in remaining
+                if candidate not in (previous_index, current_index, next_index)
+            ):
+                continue
+            triangles.append((
+                face[previous_index], face[current_index], face[next_index]
+            ))
+            del remaining[offset]
+            ear_found = True
+            break
+        if not ear_found:
+            raise ValueError(
+                f"{path}:{line_number}: polygon is self-intersecting or cannot be triangulated"
+            )
+
+    triangles.append(tuple(face[index] for index in remaining))
+    return triangles
+
+
 def load_obj(path):
     """Load a Wavefront OBJ file into a triangulated :class:`Mesh`.
 
@@ -96,8 +170,8 @@ def load_obj(path):
                     vertices.append(Vertex(position, normal, uv))
                     missing_normal_vertices.append(n_index is None)
                 face.append(vertex_index)
-            for offset in range(1, len(face) - 1):
-                indices.extend((face[0], face[offset], face[offset + 1]))
+            for triangle in _triangulate_face(face, positions, source, line_number):
+                indices.extend(triangle)
 
     if not indices:
         raise ValueError(f"OBJ file {source} contains no faces")
