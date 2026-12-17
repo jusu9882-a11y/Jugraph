@@ -96,6 +96,7 @@ PYBIND11_MODULE(_native, module) {
         .def_static("rotation_y",&jugraph::Mat4::rotation_y)
         .def_static("rotation_z",&jugraph::Mat4::rotation_z)
         .def_static("perspective",&jugraph::Mat4::perspective)
+        .def_static("look_at",&jugraph::Mat4::look_at)
         .def("at",&jugraph::Mat4::at).def_property_readonly("values",&jugraph::Mat4::values)
         .def("transform",&jugraph::Mat4::transform)
         .def("__mul__",[](const jugraph::Mat4&a,const jugraph::Mat4&b){return a*b;});
