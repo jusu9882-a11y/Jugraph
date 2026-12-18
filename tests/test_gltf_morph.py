@@ -4,7 +4,7 @@ import struct
 
 import pytest
 
-from jugraph import Vec3, load_gltf_morph_targets
+from jugraph import Vec3, load_gltf_morph_targets, load_gltf_scene
 
 
 def _write_gltf(path, include_normal=True):
@@ -36,6 +36,8 @@ def _write_gltf(path, include_normal=True):
         "accessors": accessors,
         "meshes": [{"primitives": [{"attributes": {"POSITION": 0},
                                      "targets": [target]}]}],
+        "nodes": [{"mesh": 0}],
+        "scenes": [{"nodes": [0]}],
     }
     path.write_text(json.dumps(document), encoding="utf-8")
 
@@ -67,3 +69,31 @@ def test_rejects_morph_target_vertex_count_mismatch(tmp_path):
     path.write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(ValueError, match="matching base vertices"):
         load_gltf_morph_targets(path)
+
+
+def test_scene_imports_mesh_default_morph_weights(tmp_path):
+    path = tmp_path / "morph.gltf"
+    _write_gltf(path)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["meshes"][0]["weights"] = [0.65]
+    path.write_text(json.dumps(document), encoding="utf-8")
+    scene = load_gltf_scene(path)
+    assert scene.root.children[0].morph_weights == [0.65]
+
+
+def test_scene_defaults_missing_morph_weights_to_zero(tmp_path):
+    path = tmp_path / "morph.gltf"
+    _write_gltf(path)
+    scene = load_gltf_scene(path)
+    assert scene.root.children[0].morph_weights == [0.0]
+
+
+@pytest.mark.parametrize("weights", [[0.1, 0.2], [float("nan")], ["bad"]])
+def test_scene_rejects_invalid_mesh_morph_weights(tmp_path, weights):
+    path = tmp_path / "morph.gltf"
+    _write_gltf(path)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["meshes"][0]["weights"] = weights
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError, match="weights"):
+        load_gltf_scene(path)
