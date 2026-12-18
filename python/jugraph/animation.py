@@ -37,11 +37,13 @@ class Keyframe:
     position: Optional[Vec3] = None
     rotation: Optional[Vec3] = None
     scale: Optional[Vec3] = None
+    morph_weights: Optional[tuple] = None
 
     def __post_init__(self):
         self.time = _finite_time(self.time, "Keyframe time")
-        if self.position is None and self.rotation is None and self.scale is None:
-            raise ValueError("A keyframe must contain at least one transform channel")
+        if (self.position is None and self.rotation is None and self.scale is None
+                and self.morph_weights is None):
+            raise ValueError("A keyframe must contain at least one animation channel")
         for label, value in (
             ("position", self.position),
             ("rotation", self.rotation),
@@ -51,6 +53,16 @@ class Keyframe:
                 raise TypeError("Keyframe " + label + " must be a Vec3 or None")
             if value is not None and not all(math.isfinite(float(component)) for component in (value.x, value.y, value.z)):
                 raise ValueError("Keyframe " + label + " components must be finite")
+        if self.morph_weights is not None:
+            if not isinstance(self.morph_weights, (list, tuple)) or not self.morph_weights:
+                raise ValueError("Keyframe morph_weights must be a non-empty sequence")
+            try:
+                weights = tuple(float(value) for value in self.morph_weights)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Keyframe morph_weights must be numeric") from exc
+            if not all(math.isfinite(value) for value in weights):
+                raise ValueError("Keyframe morph_weights must be finite")
+            self.morph_weights = weights
 
 
 class AnimationTrack:
@@ -94,6 +106,25 @@ class AnimationTrack:
             value = self._sample_channel(time, channel)
             if value is not None:
                 setattr(self.node.transform, channel, value)
+        weight_samples = [(frame.time, frame.morph_weights) for frame in self.keyframes
+                          if frame.morph_weights is not None]
+        if weight_samples:
+            if any(len(weights) != len(weight_samples[0][1])
+                   for _, weights in weight_samples):
+                raise ValueError("Morph weight keyframes must have matching lengths")
+            if time <= weight_samples[0][0]:
+                self.node.morph_weights = list(weight_samples[0][1])
+            elif time >= weight_samples[-1][0]:
+                self.node.morph_weights = list(weight_samples[-1][1])
+            else:
+                for (left_time, left), (right_time, right) in zip(
+                        weight_samples, weight_samples[1:]):
+                    if left_time <= time <= right_time:
+                        amount = (time - left_time) / (right_time - left_time)
+                        self.node.morph_weights = [
+                            _lerp(a, b, amount) for a, b in zip(left, right)
+                        ]
+                        break
 
 
 class AnimationClip:
