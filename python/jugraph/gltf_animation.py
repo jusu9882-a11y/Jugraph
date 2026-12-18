@@ -79,11 +79,13 @@ def load_gltf_animations(path, scene):
             path_name = target.get("path")
             if not isinstance(node_index, int) or isinstance(node_index, bool) or node_index < 0:
                 raise ValueError(f"{channel_label} has an invalid target node")
-            if path_name not in ("translation", "rotation", "scale"):
+            if path_name not in ("translation", "rotation", "scale", "weights"):
                 raise ValueError(f"{channel_label} targets an unsupported path")
             node = node_by_index.get(node_index)
             if node is None:
                 raise ValueError(f"{channel_label} targets a node outside the loaded scene")
+            if path_name == "weights" and not node.morph_weights:
+                raise ValueError(f"{channel_label} targets a node without morph targets")
             key = (node_index, path_name)
             if key in channel_samples:
                 raise ValueError(f"{channel_label} duplicates a node animation path")
@@ -98,21 +100,36 @@ def load_gltf_animations(path, scene):
                 raise ValueError(f"{channel_label}: {interpolation} interpolation is not supported yet")
             input_index, output_index = sampler.get("input"), sampler.get("output")
             times, time_type = _accessor_values(document, buffers, input_index, "SCALAR", channel_label)
-            expected_type = "VEC4" if path_name == "rotation" else "VEC3"
+            expected_type = ("SCALAR" if path_name == "weights"
+                             else "VEC4" if path_name == "rotation" else "VEC3")
             values, value_type = _accessor_values(document, buffers, output_index, expected_type, channel_label)
             if time_type != 5126 or value_type != 5126:
                 raise ValueError(f"{channel_label}: animation input and output accessors must use FLOAT")
-            if not times or len(times) != len(values):
-                raise ValueError(f"{channel_label}: input/output key counts must match and be non-empty")
+            target_count = len(node.morph_weights) if path_name == "weights" else 1
+            expected_value_count = len(times) * target_count
+            if not times or len(values) != expected_value_count:
+                raise ValueError(
+                    f"{channel_label}: input/output key counts must match "
+                    f"(expected {expected_value_count} output values)"
+                )
             time_values = [float(sample[0]) for sample in times]
             if any(not math.isfinite(t) or t < 0.0 for t in time_values):
                 raise ValueError(f"{channel_label}: key times must be finite and non-negative")
             if any(a >= b for a, b in zip(time_values, time_values[1:])):
                 raise ValueError(f"{channel_label}: key times must be strictly increasing")
             converted = []
-            for value in values:
-                converted.append(_rotation_to_euler(value, channel_label) if path_name == "rotation"
-                                 else Vec3(*value))
+            if path_name == "weights":
+                flat_weights = [float(sample[0]) for sample in values]
+                if not all(math.isfinite(value) for value in flat_weights):
+                    raise ValueError(f"{channel_label}: morph weights must be finite")
+                converted = [
+                    tuple(flat_weights[offset:offset + target_count])
+                    for offset in range(0, len(flat_weights), target_count)
+                ]
+            else:
+                for value in values:
+                    converted.append(_rotation_to_euler(value, channel_label) if path_name == "rotation"
+                                     else Vec3(*value))
             channel_samples[key] = (node, time_values, converted)
 
         node_channels = {}
@@ -135,6 +152,8 @@ def load_gltf_animations(path, scene):
                     keyframe_channels["rotation"] = channels_at_time["rotation"]
                 if "scale" in channels_at_time:
                     keyframe_channels["scale"] = channels_at_time["scale"]
+                if "weights" in channels_at_time:
+                    keyframe_channels["morph_weights"] = channels_at_time["weights"]
                 frames.append(Keyframe(time_value, **keyframe_channels))
             tracks.append(AnimationTrack(entry["node"], frames))
         if tracks:
