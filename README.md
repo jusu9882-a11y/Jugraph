@@ -255,7 +255,34 @@ animator.update(delta_seconds)
 ```
 
 A track targets one scene node. Each keyframe may provide position, rotation
-(radians), scale, or any combination. Animation is currently transform-based; animation blending, animation events, STEP/CUBICSPLINE interpolation, and quaternion-native interpolation remain future work. Transform tracks can target glTF joint nodes, which updates the GPU skin palette on the next draw.
+(radians), scale, or any combination. Transform tracks can target glTF joint
+nodes, which updates the GPU skin palette on the next draw.
+
+### Animation blending and cross-fades
+
+Use `AnimationMixer` to blend multiple clips that target the same scene nodes.
+Weights are non-negative; weights below one blend the remaining influence from
+the node's captured rest pose, while totals above one are normalized. Rotation
+channels blend along the shortest angular path from the rest pose. A layer can
+be faded in or out with `fade_to`:
+
+```python
+mixer = jugraph.AnimationMixer()
+walk = mixer.add_layer(walk_clip, weight=1.0, loop=True)
+run = mixer.add_layer(run_clip, weight=0.0, loop=True)
+
+# Begin a one-second cross-fade from walking to running.
+walk.fade_to(0.0, 1.0)
+run.fade_to(1.0, 1.0)
+
+# Update once per frame; this advances layers, fades weights, and applies pose.
+mixer.update(delta_seconds)
+```
+
+Layers support play, pause, seek, stop, and direct weight changes. The mixer
+captures each node's rest transform when its first layer is added. Animation
+events, STEP/CUBICSPLINE interpolation, and quaternion-native rotation
+interpolation remain future work.
 
 ## glTF animation import
 
