@@ -119,6 +119,7 @@ def test_draw_scene_binds_material_textures_and_sampler_uniforms():
     renderer = DrawRenderer()
     assert draw_scene(renderer, scene.root, Camera(), 1) == 1
     assert renderer.calls == [
+        ("sampler", "u_skinning_enabled", 0),
         ("sampler", "u_has_base_color_texture", 1),
         ("bind", 10, 0), ("sampler", "u_base_color_texture", 0),
         ("sampler", "u_has_metallic_roughness_texture", 0),
