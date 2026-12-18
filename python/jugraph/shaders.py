@@ -6,7 +6,17 @@ layout(location = 1) in vec3 a_normal;
 layout(location = 2) in vec2 a_uv;
 layout(location = 3) in uvec4 a_joints;
 layout(location = 4) in vec4 a_weights;
+layout(location = 5) in vec3 a_morph_position_0;
+layout(location = 6) in vec3 a_morph_normal_0;
+layout(location = 7) in vec3 a_morph_position_1;
+layout(location = 8) in vec3 a_morph_normal_1;
+layout(location = 9) in vec3 a_morph_position_2;
+layout(location = 10) in vec3 a_morph_normal_2;
+layout(location = 11) in vec3 a_morph_position_3;
+layout(location = 12) in vec3 a_morph_normal_3;
 
+uniform bool u_morphing_enabled;
+uniform float u_morph_weights[4];
 uniform bool u_skinning_enabled;
 uniform mat4 u_joint_matrices[64];
 
@@ -18,6 +28,12 @@ out vec3 v_world_normal;
 out vec2 v_uv;
 
 void main() {
+    vec3 morphed_position=a_position;
+    vec3 morphed_normal=a_normal;
+    if(u_morphing_enabled){
+        morphed_position += a_morph_position_0*u_morph_weights[0]+a_morph_position_1*u_morph_weights[1]+a_morph_position_2*u_morph_weights[2]+a_morph_position_3*u_morph_weights[3];
+        morphed_normal += a_morph_normal_0*u_morph_weights[0]+a_morph_normal_1*u_morph_weights[1]+a_morph_normal_2*u_morph_weights[2]+a_morph_normal_3*u_morph_weights[3];
+    }
     mat4 skin_matrix = mat4(1.0);
     if (u_skinning_enabled) {
         skin_matrix = mat4(0.0);
@@ -26,8 +42,8 @@ void main() {
         skin_matrix += u_joint_matrices[a_joints.z] * a_weights.z;
         skin_matrix += u_joint_matrices[a_joints.w] * a_weights.w;
     }
-    vec4 skinned_position = skin_matrix * vec4(a_position, 1.0);
-    vec3 skinned_normal = mat3(skin_matrix) * a_normal;
+    vec4 skinned_position = skin_matrix * vec4(morphed_position, 1.0);
+    vec3 skinned_normal = mat3(skin_matrix) * morphed_normal;
     vec4 world_position = u_model * skinned_position;
     v_world_position = world_position.xyz;
     v_world_normal = mat3(transpose(inverse(u_model))) * skinned_normal;

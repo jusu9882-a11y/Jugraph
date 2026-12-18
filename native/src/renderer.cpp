@@ -4,6 +4,7 @@
 #include <GLFW/glfw3.h>
 
 #include <cstddef>
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -159,7 +160,9 @@ struct Renderer::Impl {
         GLuint vao = 0;
         GLuint vertex_buffer = 0;
         GLuint index_buffer = 0;
+        std::vector<GLuint> morph_buffers;
         GLsizei index_count = 0;
+        std::size_t vertex_count = 0;
     };
 
     Window& window;
@@ -189,6 +192,7 @@ Renderer::~Renderer() {
             impl_->window.make_context_current();
             for (const auto& item : impl_->meshes) {
                 const auto& mesh = item.second;
+                if (!mesh.morph_buffers.empty()) impl_->gl.DeleteBuffers(static_cast<GLsizei>(mesh.morph_buffers.size()), mesh.morph_buffers.data());
                 impl_->gl.DeleteBuffers(1, &mesh.index_buffer);
                 impl_->gl.DeleteBuffers(1, &mesh.vertex_buffer);
                 impl_->gl.DeleteVertexArrays(1, &mesh.vao);
@@ -268,6 +272,7 @@ std::uint32_t Renderer::upload_mesh(const Mesh& mesh) {
     impl_->window.make_context_current();
     Impl::GpuMesh gpu;
     gpu.index_count = static_cast<GLsizei>(mesh.indices().size());
+    gpu.vertex_count = mesh.vertices().size();
     impl_->gl.GenVertexArrays(1, &gpu.vao);
     impl_->gl.GenBuffers(1, &gpu.vertex_buffer);
     impl_->gl.GenBuffers(1, &gpu.index_buffer);
@@ -307,10 +312,52 @@ std::uint32_t Renderer::upload_mesh(const Mesh& mesh) {
     return id;
 }
 
+void Renderer::upload_morph_targets(std::uint32_t mesh_id, const std::vector<std::vector<Vec3>>& positions, const std::vector<std::vector<Vec3>>& normals) {
+    constexpr std::size_t max_targets = 4;
+    const auto found = impl_->meshes.find(mesh_id);
+    if (found == impl_->meshes.end()) throw std::out_of_range("Unknown JUGRAPH mesh id");
+    if (positions.empty() || positions.size() > max_targets || normals.size() != positions.size())
+        throw std::invalid_argument("GPU morphing requires one to four matching position/normal target arrays");
+    if (!found->second.morph_buffers.empty()) throw std::runtime_error("Morph targets are already uploaded for this mesh");
+    impl_->window.make_context_current();
+    std::vector<GLuint> buffers(positions.size() * 2, 0);
+    impl_->gl.GenBuffers(static_cast<GLsizei>(buffers.size()), buffers.data());
+    try {
+        for (std::size_t target = 0; target < positions.size(); ++target) {
+            if (positions[target].size() != found->second.vertex_count)
+                throw std::invalid_argument("Morph target vertex count must match the uploaded mesh");
+            if (!normals[target].empty() && normals[target].size() != positions[target].size())
+                throw std::invalid_argument("Morph normal target vertex count must match positions");
+            for (const auto& v : positions[target]) if (!std::isfinite(v.x)||!std::isfinite(v.y)||!std::isfinite(v.z)) throw std::invalid_argument("Morph position values must be finite");
+            for (const auto& v : normals[target]) if (!std::isfinite(v.x)||!std::isfinite(v.y)||!std::isfinite(v.z)) throw std::invalid_argument("Morph normal values must be finite");
+            if (!buffers[target*2] || !buffers[target*2+1]) throw std::runtime_error("OpenGL failed to allocate morph buffers");
+            std::vector<Vec3> zero_normals;
+            const std::vector<Vec3>* normal_data=&normals[target];
+            if(normal_data->empty()){zero_normals.resize(positions[target].size());normal_data=&zero_normals;}
+            impl_->gl.BindVertexArray(found->second.vao);
+            impl_->gl.BindBuffer(GL_ARRAY_BUFFER,buffers[target*2]);
+            impl_->gl.BufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(positions[target].size()*sizeof(Vec3)),positions[target].data(),GL_STATIC_DRAW);
+            const GLuint p=static_cast<GLuint>(5+target*2);
+            impl_->gl.EnableVertexAttribArray(p);impl_->gl.VertexAttribPointer(p,3,GL_FLOAT,GL_FALSE,sizeof(Vec3),nullptr);
+            impl_->gl.BindBuffer(GL_ARRAY_BUFFER,buffers[target*2+1]);
+            impl_->gl.BufferData(GL_ARRAY_BUFFER,static_cast<GLsizeiptr>(normal_data->size()*sizeof(Vec3)),normal_data->data(),GL_STATIC_DRAW);
+            const GLuint n=static_cast<GLuint>(6+target*2);
+            impl_->gl.EnableVertexAttribArray(n);impl_->gl.VertexAttribPointer(n,3,GL_FLOAT,GL_FALSE,sizeof(Vec3),nullptr);
+        }
+        impl_->gl.BindVertexArray(0);
+        found->second.morph_buffers=std::move(buffers);
+    } catch (...) {
+        impl_->gl.BindVertexArray(0);
+        impl_->gl.DeleteBuffers(static_cast<GLsizei>(buffers.size()),buffers.data());
+        throw;
+    }
+}
+
 void Renderer::destroy_mesh(std::uint32_t mesh_id) {
     const auto found = impl_->meshes.find(mesh_id);
     if (found == impl_->meshes.end()) throw std::out_of_range("Unknown JUGRAPH mesh id");
     impl_->window.make_context_current();
+    if (!found->second.morph_buffers.empty()) impl_->gl.DeleteBuffers(static_cast<GLsizei>(found->second.morph_buffers.size()), found->second.morph_buffers.data());
     impl_->gl.DeleteBuffers(1, &found->second.index_buffer);
     impl_->gl.DeleteBuffers(1, &found->second.vertex_buffer);
     impl_->gl.DeleteVertexArrays(1, &found->second.vao);

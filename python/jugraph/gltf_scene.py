@@ -8,6 +8,7 @@ from urllib.parse import unquote_to_bytes
 
 from ._native import Vec3, Vec4
 from .gltf import _accessor_values, _load_buffers, _read_container, load_gltf
+from .gltf_morph import load_gltf_morph_targets
 from .scene import Material, SceneNode, Transform
 
 
@@ -263,6 +264,7 @@ def load_gltf_scene(path, scene_index=None):
             raise ValueError(f"{source}: {array_name} must be an array")
 
     meshes = load_gltf(source)
+    imported_morph_targets = load_gltf_morph_targets(source)
     buffers = _load_buffers(document, source, binary)
     images = _load_images(document, buffers, source)
     textures = []
@@ -321,11 +323,11 @@ def load_gltf_scene(path, scene_index=None):
             ))
         except (TypeError, ValueError) as exc:
             raise ValueError(f"{source}: material {material_index} has invalid PBR factors: {exc}") from exc
-    mesh_map, material_map, mesh_morph_weights, cursor = [], [], [], 0
+    mesh_map, material_map, mesh_morph_map, mesh_morph_weights, cursor = [], [], [], [], 0
     for mesh_index, mesh_desc in enumerate(document.get("meshes", [])):
         if not isinstance(mesh_desc, dict) or not isinstance(mesh_desc.get("primitives", []), list):
             raise ValueError(f"{source}: mesh {mesh_index} must contain a primitives array")
-        primitive_meshes, primitive_materials = [], []
+        primitive_meshes, primitive_materials, primitive_morph_targets = [], [], []
         target_counts = []
         for primitive_index, primitive_desc in enumerate(mesh_desc.get("primitives", [])):
             if not isinstance(primitive_desc, dict):
@@ -370,9 +372,11 @@ def load_gltf_scene(path, scene_index=None):
                     raise ValueError(f"{source}: decoded mesh mapping is inconsistent")
                 primitive_meshes.append(meshes[cursor])
                 primitive_materials.append(primitive_material)
+                primitive_morph_targets.append(imported_morph_targets[mesh_index][primitive_index])
                 cursor += 1
         mesh_map.append(primitive_meshes)
         material_map.append(primitive_materials)
+        mesh_morph_map.append(primitive_morph_targets)
 
     descriptors = document.get("nodes", [])
     nodes, parents = [], [None] * len(descriptors)
@@ -394,6 +398,7 @@ def load_gltf_scene(path, scene_index=None):
             if len(node.materials) == 1:
                 node.material = node.materials[0]
             node.gltf_mesh_index = mesh_index
+            node.morph_targets = list(mesh_morph_map[mesh_index])
             if "weights" in desc:
                 node.morph_weights = _morph_weights(
                     desc["weights"], len(mesh_morph_weights[mesh_index]),
@@ -586,10 +591,14 @@ def upload_gltf_scene(renderer, scene):
 
         for node in nodes:
             node.mesh_ids = []
-            for mesh in node.meshes:
-                mesh_id = renderer.upload_mesh(mesh)
+            for primitive_index, mesh in enumerate(node.meshes):
+                mesh_id=renderer.upload_mesh(mesh)
                 node.mesh_ids.append(mesh_id)
                 uploaded.append(mesh_id)
+                targets=node.morph_targets[primitive_index] if primitive_index < len(node.morph_targets) else ()
+                if targets:
+                    if len(targets)>4: raise ValueError("Built-in GPU morphing supports at most four targets per primitive")
+                    renderer.upload_morph_targets(mesh_id,[list(t.positions) for t in targets],[list(t.normals) for t in targets])
     except Exception:
         for mesh_id in reversed(uploaded):
             try:

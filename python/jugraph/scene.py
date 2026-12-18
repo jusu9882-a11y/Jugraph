@@ -113,6 +113,7 @@ class SceneNode:
         self.material: Optional[Material] = None
         # glTF mesh default morph weights, populated by load_gltf_scene.
         self.morph_weights: list[float] = []
+        self.morph_targets: list = []
 
     def add_child(self, child: "SceneNode") -> None:
         if not isinstance(child, SceneNode):
@@ -285,6 +286,17 @@ def draw_scene(
                 for joint_index, joint_matrix in enumerate(skin_palette):
                     renderer.set_uniform_mat4(shader_id, f"u_joint_matrices[{joint_index}]", joint_matrix)
             for mesh_index, mesh_id in enumerate(mesh_ids):
+                primitive_targets = node.morph_targets[mesh_index] if mesh_index < len(node.morph_targets) else ()
+                if primitive_targets:
+                    if len(primitive_targets) > 4: raise ValueError("Built-in GPU morphing supports at most four targets per primitive")
+                    if len(node.morph_weights) != len(primitive_targets): raise ValueError("Node morph weights must match its primitive morph target count")
+                    renderer.set_uniform_int(shader_id, "u_morphing_enabled", 1)
+                    for target_index in range(4):
+                        weight=node.morph_weights[target_index] if target_index < len(node.morph_weights) else 0.0
+                        renderer.set_uniform_float(shader_id,f"u_morph_weights[{target_index}]",weight)
+                else:
+                    renderer.set_uniform_int(shader_id, "u_morphing_enabled", 0)
+                    for target_index in range(4): renderer.set_uniform_float(shader_id,f"u_morph_weights[{target_index}]",0.0)
                 material = node.materials[mesh_index] if mesh_index < len(node.materials) else node.material
                 if material is not None and not isinstance(material, Material):
                     raise TypeError("node material entries must be Material values")
