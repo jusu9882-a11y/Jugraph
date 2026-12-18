@@ -232,6 +232,26 @@ also exposed as GLTFImage, GLTFTexture, and GLTFTextureInfo metadata. The
 current OpenGL renderer does not yet create GPU texture objects or sample them
 in shaders. Skin joint hierarchies, inverse-bind matrices, four-influence `JOINTS_0` / `WEIGHTS_0` vertex data, and native vertex attribute upload are implemented. The built-in glTF vertex shader now applies weighted joint matrices (up to 64 joints) on the GPU; `draw_scene` computes each palette as inverse(mesh world) × joint world × inverse-bind matrix. Morph targets, more than four influences, and skins exceeding 64 joints remain unsupported.
 
+## CPU morph-target deformation
+
+JUGRAPH provides a CPU reference implementation for weighted relative morph
+deltas. This is useful for validating blend-shape data and preparing deformed
+meshes before upload:
+
+```python
+target = jugraph.MorphTarget(
+    positions=[jugraph.Vec3(0, 0, 0.25)] * mesh.vertex_count,
+)
+deformed = jugraph.deform_mesh(mesh, [target], [0.75])
+```
+
+Targets contain one position delta per base vertex and may also contain one
+normal delta per vertex. Multiple targets accumulate additively. The operation
+returns a new mesh and preserves UVs and skin influence attributes; the source
+mesh is unchanged. This is currently a CPU deformation API: glTF morph-target
+accessor import, node default weights, GPU morph buffers, and animated
+`weights` channels are not yet integrated.
+
 ## Keyframe animation
 
 The initial animation layer supports transform keyframes on scene nodes,
