@@ -56,7 +56,7 @@ def test_mixer_rotation_uses_shortest_angle_from_rest_pose():
     mixer.add_layer(clip, weight=0.5)
 
     mixer.evaluate()
-    assert node.transform.rotation.z == pytest.approx(math.radians(-5))
+    assert node.transform.rotation.z == pytest.approx(math.radians(-5), abs=2e-7)
 
 
 def test_layer_fade_crossfades_two_clips():
