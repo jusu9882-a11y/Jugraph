@@ -248,9 +248,11 @@ deformed = jugraph.deform_mesh(mesh, [target], [0.75])
 Targets contain one position delta per base vertex and may also contain one
 normal delta per vertex. Multiple targets accumulate additively. The operation
 returns a new mesh and preserves UVs and skin influence attributes; the source
-mesh is unchanged. This is currently a CPU deformation API: glTF morph-target
-accessor import, node default weights, GPU morph buffers, and animated
-`weights` channels are not yet integrated.
+mesh is unchanged. This is currently a CPU deformation API. glTF morph-target POSITION/NORMAL
+accessors are imported by `load_gltf_morph_targets`. `load_gltf_scene` also
+imports each glTF mesh's default morph weights onto its scene nodes (using
+zero weights when omitted). Node-specific weight overrides, GPU morph buffers,
+and animated `weights` channels are not yet integrated.
 
 ## Keyframe animation
 
