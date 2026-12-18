@@ -287,16 +287,15 @@ def draw_scene(
                     renderer.set_uniform_mat4(shader_id, f"u_joint_matrices[{joint_index}]", joint_matrix)
             for mesh_index, mesh_id in enumerate(mesh_ids):
                 primitive_targets = node.morph_targets[mesh_index] if mesh_index < len(node.morph_targets) else ()
-                if primitive_targets:
-                    if len(primitive_targets) > 4: raise ValueError("Built-in GPU morphing supports at most four targets per primitive")
-                    if len(node.morph_weights) != len(primitive_targets): raise ValueError("Node morph weights must match its primitive morph target count")
+                morphing = bool(primitive_targets)
+                if morphing:
+                    if len(primitive_targets) > 4:
+                        raise ValueError("Built-in GPU morphing supports at most four targets per primitive")
+                    if len(node.morph_weights) != len(primitive_targets):
+                        raise ValueError("Node morph weights must match its primitive morph target count")
+                    weights = list(node.morph_weights) + [0.0] * (4 - len(node.morph_weights))
+                    renderer.set_uniform_vec4(shader_id, "u_morph_weights", Vec4(*weights))
                     renderer.set_uniform_int(shader_id, "u_morphing_enabled", 1)
-                    for target_index in range(4):
-                        weight=node.morph_weights[target_index] if target_index < len(node.morph_weights) else 0.0
-                        renderer.set_uniform_float(shader_id,f"u_morph_weights[{target_index}]",weight)
-                else:
-                    renderer.set_uniform_int(shader_id, "u_morphing_enabled", 0)
-                    for target_index in range(4): renderer.set_uniform_float(shader_id,f"u_morph_weights[{target_index}]",0.0)
                 material = node.materials[mesh_index] if mesh_index < len(node.materials) else node.material
                 if material is not None and not isinstance(material, Material):
                     raise TypeError("node material entries must be Material values")
@@ -351,6 +350,8 @@ def draw_scene(
                     ):
                         renderer.set_uniform_int(shader_id, flag, 0)
                 renderer.draw(mesh_id, shader_id)
+                if morphing:
+                    renderer.set_uniform_int(shader_id, "u_morphing_enabled", 0)
                 drawn += 1
         stack.extend(reversed(node.children))
     return drawn

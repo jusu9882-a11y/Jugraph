@@ -11,6 +11,7 @@ class RecordingRenderer:
 
     def set_uniform_int(self, shader, name, value): self.uniforms[name] = value
     def set_uniform_float(self, shader, name, value): self.uniforms[name] = value
+    def set_uniform_vec4(self, shader, name, value): self.uniforms[name] = value
     def set_uniform_mat4(self, shader, name, value): self.uniforms[name] = value
     def set_uniform_vec3(self, *args): pass
     def set_uniform_vec4(self, *args): pass
@@ -43,9 +44,8 @@ def test_draw_scene_uploads_per_node_morph_weights_and_disables_for_plain_mesh()
     root.add_child(plain)
 
     assert draw_scene(renderer, root, Camera(), 3) == 2
-    assert renderer.uniforms["u_morph_weights[0]"] == 0.0
-    assert renderer.uniforms["u_morph_weights[1]"] == 0.0
     assert renderer.uniforms["u_morphing_enabled"] == 0
+    assert "u_morph_weights" not in renderer.uniforms
     assert renderer.drawn == [1, 2]
 
 

@@ -16,7 +16,7 @@ layout(location = 11) in vec3 a_morph_position_3;
 layout(location = 12) in vec3 a_morph_normal_3;
 
 uniform bool u_morphing_enabled;
-uniform float u_morph_weights[4];
+uniform vec4 u_morph_weights;
 uniform bool u_skinning_enabled;
 uniform mat4 u_joint_matrices[64];
 
@@ -31,8 +31,8 @@ void main() {
     vec3 morphed_position=a_position;
     vec3 morphed_normal=a_normal;
     if(u_morphing_enabled){
-        morphed_position += a_morph_position_0*u_morph_weights[0]+a_morph_position_1*u_morph_weights[1]+a_morph_position_2*u_morph_weights[2]+a_morph_position_3*u_morph_weights[3];
-        morphed_normal += a_morph_normal_0*u_morph_weights[0]+a_morph_normal_1*u_morph_weights[1]+a_morph_normal_2*u_morph_weights[2]+a_morph_normal_3*u_morph_weights[3];
+        morphed_position += a_morph_position_0*u_morph_weights.x+a_morph_position_1*u_morph_weights.y+a_morph_position_2*u_morph_weights.z+a_morph_position_3*u_morph_weights.w;
+        morphed_normal += a_morph_normal_0*u_morph_weights.x+a_morph_normal_1*u_morph_weights.y+a_morph_normal_2*u_morph_weights.z+a_morph_normal_3*u_morph_weights.w;
     }
     mat4 skin_matrix = mat4(1.0);
     if (u_skinning_enabled) {
