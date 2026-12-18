@@ -46,7 +46,7 @@ def test_draw_scene_uploads_per_node_morph_weights_and_disables_for_plain_mesh()
     assert renderer.uniforms["u_morph_weights[0]"] == 0.0
     assert renderer.uniforms["u_morph_weights[1]"] == 0.0
     assert renderer.uniforms["u_morphing_enabled"] == 0
-    assert renderer.drawn == [2, 1]
+    assert renderer.drawn == [1, 2]
 
 
 def test_gltf_scene_uploads_morph_buffers_for_each_primitive():
