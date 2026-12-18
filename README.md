@@ -230,7 +230,7 @@ assigns them to each node for multi-primitive rendering through
 base-color/metallic-roughness/normal/occlusion/emissive texture references are
 also exposed as GLTFImage, GLTFTexture, and GLTFTextureInfo metadata. The
 current OpenGL renderer does not yet create GPU texture objects or sample them
-in shaders. Skin joint hierarchies, inverse-bind matrices, four-influence `JOINTS_0` / `WEIGHTS_0` vertex data, and native vertex attribute upload are implemented. The built-in glTF vertex shader now applies weighted joint matrices (up to 64 joints) on the GPU; `draw_scene` computes each palette as inverse(mesh world) × joint world × inverse-bind matrix. Morph targets, more than four influences, and skins exceeding 64 joints remain unsupported.
+in shaders. Skin joint hierarchies, inverse-bind matrices, four-influence `JOINTS_0` / `WEIGHTS_0` vertex data, and native vertex attribute upload are implemented. The built-in glTF vertex shader now applies weighted joint matrices (up to 64 joints) on the GPU; `draw_scene` computes each palette as inverse(mesh world) × joint world × inverse-bind matrix. More than four influences and skins exceeding 64 joints remain unsupported.
 
 ## CPU morph-target deformation
 
@@ -392,3 +392,8 @@ It is a foundation, not yet a complete reference implementation of the glTF
 physically based rendering specification. Only `TEXCOORD_0` is supported;
 alpha blending modes, KHR texture transforms, and compressed GPU texture formats
 are not implemented.
+
+
+### Combined GPU morphing and skeletal skinning
+
+The built-in glTF vertex shader applies up to four weighted POSITION/NORMAL morph-target deltas before applying the vertex's four weighted joint matrices. A skinned character primitive can therefore use blend shapes and skeletal animation in the same draw call. `draw_scene` uploads the node's morph weights and skin joint palette independently. This path supports up to four morph targets per primitive and 64 joints per skin; TANGENT morph deltas and additional vertex influence sets remain unsupported.

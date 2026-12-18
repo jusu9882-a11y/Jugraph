@@ -1,5 +1,5 @@
 from jugraph import Camera, MorphTarget, SceneNode, Vec3, draw_scene
-from jugraph.gltf_scene import GLTFScene, upload_gltf_scene
+from jugraph.gltf_scene import GLTFScene, GLTFSkin, upload_gltf_scene
 from jugraph.shaders import GLTF_VERTEX_SHADER
 
 
@@ -69,3 +69,52 @@ def test_gltf_scene_uploads_morph_buffers_for_each_primitive():
     assert len(positions) == len(normals) == 1
     assert len(positions[0]) == 24
     assert normals[0] == []
+
+
+def test_draw_scene_combines_gpu_morphing_and_skinning_for_same_primitive():
+    class CombinedRenderer(RecordingRenderer):
+        def __init__(self):
+            super().__init__()
+            self.matrices = []
+            self.draw_states = []
+
+        def set_uniform_mat4(self, shader, name, value):
+            self.matrices.append((name, value))
+            self.uniforms[name] = value
+
+        def draw(self, mesh_id, shader_id):
+            self.draw_states.append(dict(self.uniforms))
+            self.drawn.append(mesh_id)
+
+    root = SceneNode("root")
+    mesh_node = SceneNode("character")
+    joint = SceneNode("joint")
+    root.add_child(mesh_node)
+    root.add_child(joint)
+    mesh_node.mesh_ids = [41]
+    mesh_node.morph_targets = [[object()]]
+    mesh_node.morph_weights = [0.6]
+    mesh_node.skin = GLTFSkin(
+        [joint],
+        [(1, 0, 0, 0, 0, 1, 0, 0,
+          0, 0, 1, 0, 0, 0, 0, 1)],
+    )
+
+    renderer = CombinedRenderer()
+    assert draw_scene(renderer, root, Camera(), 9) == 1
+
+    state = renderer.draw_states[0]
+    assert state["u_morphing_enabled"] == 1
+    assert state["u_skinning_enabled"] == 1
+    weights = state["u_morph_weights"]
+    assert (weights.x, weights.y, weights.z, weights.w) == (0.6, 0.0, 0.0, 0.0)
+    assert "u_joint_matrices[0]" in state
+    assert renderer.uniforms["u_morphing_enabled"] == 0
+    assert renderer.drawn == [41]
+
+
+def test_builtin_shader_applies_morph_deltas_before_joint_skinning():
+    morph_position = GLTF_VERTEX_SHADER.index("morphed_position += ")
+    skin_transform = GLTF_VERTEX_SHADER.index("skin_matrix * vec4(morphed_position, 1.0)")
+    assert morph_position < skin_transform
+    assert "skin_matrix += u_joint_matrices[a_joints.x] * a_weights.x;" in GLTF_VERTEX_SHADER
