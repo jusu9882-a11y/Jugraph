@@ -97,3 +97,52 @@ def test_scene_rejects_invalid_mesh_morph_weights(tmp_path, weights):
     path.write_text(json.dumps(document), encoding="utf-8")
     with pytest.raises(ValueError, match="weights"):
         load_gltf_scene(path)
+
+
+
+def test_scene_node_morph_weights_override_mesh_defaults(tmp_path):
+    path = tmp_path / "morph.gltf"
+    _write_gltf(path)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["meshes"][0]["weights"] = [0.65]
+    document["nodes"][0]["weights"] = [0.2]
+    path.write_text(json.dumps(document), encoding="utf-8")
+    scene = load_gltf_scene(path)
+    assert scene.root.children[0].morph_weights == [0.2]
+
+
+def test_scene_nodes_sharing_mesh_keep_independent_morph_weights(tmp_path):
+    path = tmp_path / "morph.gltf"
+    _write_gltf(path)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["meshes"][0]["weights"] = [0.6]
+    document["nodes"] = [
+        {"mesh": 0, "weights": [0.1]},
+        {"mesh": 0, "weights": [0.9]},
+    ]
+    document["scenes"][0]["nodes"] = [0, 1]
+    path.write_text(json.dumps(document), encoding="utf-8")
+    scene = load_gltf_scene(path)
+    assert scene.root.children[0].morph_weights == [0.1]
+    assert scene.root.children[1].morph_weights == [0.9]
+
+
+@pytest.mark.parametrize("weights", [[0.1, 0.2], [float("inf")], ["bad"]])
+def test_scene_rejects_invalid_node_morph_weights(tmp_path, weights):
+    path = tmp_path / "morph.gltf"
+    _write_gltf(path)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["nodes"][0]["weights"] = weights
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError, match="weights"):
+        load_gltf_scene(path)
+
+
+def test_scene_rejects_node_morph_weights_without_mesh(tmp_path):
+    path = tmp_path / "morph.gltf"
+    _write_gltf(path)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["nodes"][0] = {"weights": [0.5]}
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError, match="without a mesh"):
+        load_gltf_scene(path)
