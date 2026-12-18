@@ -111,6 +111,8 @@ class SceneNode:
         self.meshes: list = []
         self.materials: list = []
         self.material: Optional[Material] = None
+        # glTF mesh default morph weights, populated by load_gltf_scene.
+        self.morph_weights: list[float] = []
 
     def add_child(self, child: "SceneNode") -> None:
         if not isinstance(child, SceneNode):
