@@ -8,7 +8,7 @@ import pytest
 import jugraph
 
 
-def write_animated_gltf(tmp_path, interpolation="LINEAR", target_node=0):
+def write_animated_gltf(tmp_path, interpolation="LINEAR", target_node=0, rotation_target_node=0):
     payload = struct.pack(
         "<2f6f8f",
         0.0, 1.0,
@@ -35,8 +35,8 @@ def write_animated_gltf(tmp_path, interpolation="LINEAR", target_node=0):
         }],
         "bufferViews": views,
         "accessors": accessors,
-        "nodes": [{"name": "AnimatedNode"}],
-        "scenes": [{"nodes": [0]}],
+        "nodes": [{"name": "AnimatedNode"}, {"name": "SkeletonJoint"}],
+        "scenes": [{"nodes": [0, 1]}],
         "scene": 0,
         "animations": [{
             "name": "MoveAndTurn",
@@ -46,7 +46,7 @@ def write_animated_gltf(tmp_path, interpolation="LINEAR", target_node=0):
             ],
             "channels": [
                 {"sampler": 0, "target": {"node": target_node, "path": "translation"}},
-                {"sampler": 1, "target": {"node": 0, "path": "rotation"}},
+                {"sampler": 1, "target": {"node": rotation_target_node, "path": "rotation"}},
             ],
         }],
     }
@@ -95,3 +95,27 @@ def test_gltf_animation_requires_matching_float_key_counts(tmp_path):
 
     with pytest.raises(ValueError, match="key counts"):
         jugraph.load_gltf_animations(path, scene)
+
+
+
+def test_gltf_animation_drives_skin_joint_palette(tmp_path):
+    from jugraph.gltf_scene import GLTFSkin
+    from jugraph.scene import _skin_palette
+
+    path = write_animated_gltf(tmp_path, rotation_target_node=1)
+    scene = jugraph.load_gltf_scene(path)
+    mesh_node, joint_node = scene.root.children
+    mesh_node.skin = GLTFSkin(
+        [joint_node],
+        [(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)],
+    )
+
+    clips = jugraph.load_gltf_animations(path, scene)
+    animator = jugraph.Animator(clips[0], loop=False)
+    animator.seek(0.5)
+
+    assert joint_node.transform.rotation.z == pytest.approx(math.pi / 4.0)
+    palette = _skin_palette(mesh_node)
+    assert len(palette) == 1
+    assert palette[0].at(0, 0) == pytest.approx(math.sqrt(0.5), abs=1e-6)
+    assert palette[0].at(1, 0) == pytest.approx(math.sqrt(0.5), abs=1e-6)
