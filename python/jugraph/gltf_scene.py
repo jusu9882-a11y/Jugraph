@@ -394,7 +394,15 @@ def load_gltf_scene(path, scene_index=None):
             if len(node.materials) == 1:
                 node.material = node.materials[0]
             node.gltf_mesh_index = mesh_index
-            node.morph_weights = list(mesh_morph_weights[mesh_index])
+            if "weights" in desc:
+                node.morph_weights = _morph_weights(
+                    desc["weights"], len(mesh_morph_weights[mesh_index]),
+                    f"{source}: node {index}",
+                )
+            else:
+                node.morph_weights = list(mesh_morph_weights[mesh_index])
+        elif "weights" in desc:
+            raise ValueError(f"{source}: node {index} specifies morph weights without a mesh")
         nodes.append(node)
 
     for parent_index, desc in enumerate(descriptors):
