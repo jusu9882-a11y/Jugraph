@@ -14,7 +14,6 @@ class RecordingRenderer:
     def set_uniform_vec4(self, shader, name, value): self.uniforms[name] = value
     def set_uniform_mat4(self, shader, name, value): self.uniforms[name] = value
     def set_uniform_vec3(self, *args): pass
-    def set_uniform_vec4(self, *args): pass
     def bind_texture(self, *args): pass
     def draw(self, mesh_id, shader_id): self.drawn.append(mesh_id)
     def upload_texture(self, *args): raise AssertionError("No textures expected")
