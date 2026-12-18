@@ -106,25 +106,28 @@ class AnimationTrack:
             value = self._sample_channel(time, channel)
             if value is not None:
                 setattr(self.node.transform, channel, value)
-        weight_samples = [(frame.time, frame.morph_weights) for frame in self.keyframes
-                          if frame.morph_weights is not None]
-        if weight_samples:
-            if any(len(weights) != len(weight_samples[0][1])
-                   for _, weights in weight_samples):
-                raise ValueError("Morph weight keyframes must have matching lengths")
-            if time <= weight_samples[0][0]:
-                self.node.morph_weights = list(weight_samples[0][1])
-            elif time >= weight_samples[-1][0]:
-                self.node.morph_weights = list(weight_samples[-1][1])
-            else:
-                for (left_time, left), (right_time, right) in zip(
-                        weight_samples, weight_samples[1:]):
-                    if left_time <= time <= right_time:
-                        amount = (time - left_time) / (right_time - left_time)
-                        self.node.morph_weights = [
-                            _lerp(a, b, amount) for a, b in zip(left, right)
-                        ]
-                        break
+        weights = self._sample_morph_weights(time)
+        if weights is not None:
+            self.node.morph_weights = list(weights)
+
+    def _sample_morph_weights(self, time: float):
+        """Sample morph weights without mutating the target node."""
+        samples = [(frame.time, frame.morph_weights) for frame in self.keyframes
+                   if frame.morph_weights is not None]
+        if not samples:
+            return None
+        expected = len(samples[0][1])
+        if any(len(weights) != expected for _, weights in samples):
+            raise ValueError("Morph weight keyframes must have matching lengths")
+        if time <= samples[0][0]:
+            return samples[0][1]
+        if time >= samples[-1][0]:
+            return samples[-1][1]
+        for (left_time, left), (right_time, right) in zip(samples, samples[1:]):
+            if left_time <= time <= right_time:
+                amount = (time - left_time) / (right_time - left_time)
+                return tuple(_lerp(x, y, amount) for x, y in zip(left, right))
+        return samples[-1][1]
 
 
 class AnimationClip:

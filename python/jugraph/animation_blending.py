@@ -1,4 +1,4 @@
-"""Weighted transform animation layers and cross-fading."""
+"""Weighted transform and morph animation layers with cross-fading."""
 
 import math
 
@@ -109,6 +109,7 @@ class AnimationMixer:
     def __init__(self):
         self.layers = []
         self._rest_pose = {}
+        self._rest_morph_weights = {}
 
     def add_layer(self, clip, weight=1.0, loop=True):
         layer = AnimationLayer(clip, weight=weight, loop=loop)
@@ -119,6 +120,17 @@ class AnimationMixer:
                     channel: _copy_vec3(getattr(node.transform, channel))
                     for channel in self._CHANNELS
                 }
+            if node not in self._rest_morph_weights:
+                values = [track._sample_morph_weights(0.0) for track in clip.tracks if track.node is node]
+                count = len(values[0]) if values and values[0] is not None else len(node.morph_weights)
+                if any(value is not None and len(value) != count for value in values):
+                    raise ValueError("Morph weight animation tracks must have matching lengths")
+                rest = list(node.morph_weights)
+                if rest and len(rest) != count:
+                    raise ValueError("Node rest morph weights must match animated target count")
+                if not rest and count:
+                    rest = [0.0] * count
+                self._rest_morph_weights[node] = tuple(rest)
         self.layers.append(layer)
         return layer
 
@@ -130,6 +142,7 @@ class AnimationMixer:
     def clear(self):
         self.layers.clear()
         self._rest_pose.clear()
+        self._rest_morph_weights.clear()
 
     def update(self, delta_seconds):
         delta_seconds = float(delta_seconds)
@@ -146,11 +159,16 @@ class AnimationMixer:
             if layer.weight <= 0.0:
                 continue
             for track in layer.clip.tracks:
-                node_values = contributions.setdefault(track.node, {name: [] for name in self._CHANNELS})
+                node_values = contributions.setdefault(
+                    track.node, {name: [] for name in self._CHANNELS} | {"morph_weights": []}
+                )
                 for channel in self._CHANNELS:
                     value = track._sample_channel(layer.time, channel)
                     if value is not None:
                         node_values[channel].append((layer.weight, value))
+                morph_values = track._sample_morph_weights(layer.time)
+                if morph_values is not None:
+                    node_values["morph_weights"].append((layer.weight, morph_values))
 
         for node, rest_channels in self._rest_pose.items():
             node_values = contributions.get(node, {})
@@ -181,4 +199,24 @@ class AnimationMixer:
                     else:
                         result = Vec3(*components)
                 setattr(node.transform, channel, _copy_vec3(result))
+
+            morph_samples = node_values.get("morph_weights", [])
+            if morph_samples:
+                rest = self._rest_morph_weights.get(node, ())
+                count = len(morph_samples[0][1])
+                if any(len(values) != count for _, values in morph_samples):
+                    raise ValueError("Blended morph weight channels must have matching lengths")
+                if rest and len(rest) != count:
+                    raise ValueError("Blended morph weights must match the node rest pose")
+                if not rest:
+                    rest = (0.0,) * count
+                total = sum(weight for weight, _ in morph_samples)
+                divisor = max(1.0, total)
+                rest_weight = max(0.0, 1.0 - total)
+                node.morph_weights = [
+                    (rest[index] * rest_weight
+                     + sum(weight * values[index] for weight, values in morph_samples))
+                    / divisor
+                    for index in range(count)
+                ]
         return len(self._rest_pose)

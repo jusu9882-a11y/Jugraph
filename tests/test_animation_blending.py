@@ -105,3 +105,61 @@ def test_mixer_rejects_invalid_layers_weights_and_deltas():
         mixer.update(float("nan"))
     with pytest.raises(ValueError, match="not part"):
         mixer.remove_layer(jugraph.AnimationLayer(clip))
+
+
+
+def make_morph_clip(node, start, end):
+    track = jugraph.AnimationTrack(node, [
+        jugraph.Keyframe(0.0, morph_weights=start),
+        jugraph.Keyframe(1.0, morph_weights=end),
+    ])
+    return jugraph.AnimationClip([track])
+
+
+def test_mixer_blends_morph_weights_between_layers():
+    node = jugraph.SceneNode("morph-blend")
+    node.morph_weights = [0.0, 0.0]
+    mixer = jugraph.AnimationMixer()
+    mixer.add_layer(make_morph_clip(node, [1.0, 0.0], [1.0, 0.0]), weight=0.25)
+    mixer.add_layer(make_morph_clip(node, [0.0, 1.0], [0.0, 1.0]), weight=0.75)
+    assert mixer.evaluate() == 1
+    assert node.morph_weights == pytest.approx([0.25, 0.75])
+
+
+def test_mixer_blends_morph_weights_with_rest_pose():
+    node = jugraph.SceneNode("morph-rest")
+    node.morph_weights = [0.2, 0.4]
+    mixer = jugraph.AnimationMixer()
+    mixer.add_layer(make_morph_clip(node, [1.0, 0.0], [1.0, 0.0]), weight=0.5)
+    mixer.evaluate()
+    assert node.morph_weights == pytest.approx([0.6, 0.2])
+
+
+def test_mixer_normalizes_morph_weights_above_one():
+    node = jugraph.SceneNode("morph-normalized")
+    node.morph_weights = [0.0]
+    mixer = jugraph.AnimationMixer()
+    mixer.add_layer(make_morph_clip(node, [0.2], [0.2]), weight=2.0)
+    mixer.add_layer(make_morph_clip(node, [0.8], [0.8]), weight=2.0)
+    mixer.evaluate()
+    assert node.morph_weights == pytest.approx([0.5])
+
+
+def test_mixer_crossfades_morph_weights():
+    node = jugraph.SceneNode("morph-crossfade")
+    node.morph_weights = [0.0]
+    mixer = jugraph.AnimationMixer()
+    outgoing = mixer.add_layer(make_morph_clip(node, [0.0], [0.0]), weight=1.0)
+    incoming = mixer.add_layer(make_morph_clip(node, [1.0], [1.0]), weight=0.0)
+    outgoing.fade_to(0.0, 1.0)
+    incoming.fade_to(1.0, 1.0)
+    mixer.update(0.5)
+    assert node.morph_weights == pytest.approx([0.5])
+
+
+def test_mixer_rejects_mismatched_morph_weight_channels():
+    node = jugraph.SceneNode("morph-invalid")
+    mixer = jugraph.AnimationMixer()
+    mixer.add_layer(make_morph_clip(node, [0.0], [0.0]))
+    with pytest.raises(ValueError, match="matching lengths"):
+        mixer.add_layer(make_morph_clip(node, [0.0, 0.0], [1.0, 1.0]))
