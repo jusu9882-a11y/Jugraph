@@ -26,8 +26,9 @@ class RecordingRenderer:
 
 def test_builtin_vertex_shader_applies_morph_deltas_before_skinning():
     assert "layout(location = 12) in vec3 a_morph_normal_3;" in GLTF_VERTEX_SHADER
-    assert "uniform float u_morph_weights[4];" in GLTF_VERTEX_SHADER
-    assert "morphed_position += a_morph_position_0*u_morph_weights[0]" in GLTF_VERTEX_SHADER
+    assert "uniform vec4 u_morph_weights;" in GLTF_VERTEX_SHADER
+    assert "morphed_position += a_morph_position_0*u_morph_weights.x" in GLTF_VERTEX_SHADER
+    assert "a_morph_position_3*u_morph_weights.w" in GLTF_VERTEX_SHADER
     assert "vec4(morphed_position, 1.0)" in GLTF_VERTEX_SHADER
 
 
