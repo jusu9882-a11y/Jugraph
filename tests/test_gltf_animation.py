@@ -119,3 +119,90 @@ def test_gltf_animation_drives_skin_joint_palette(tmp_path):
     assert len(palette) == 1
     assert palette[0].at(0, 0) == pytest.approx(math.sqrt(0.5), abs=1e-6)
     assert palette[0].at(1, 0) == pytest.approx(math.sqrt(0.5), abs=1e-6)
+
+
+
+def write_morph_weight_animation(tmp_path, weights=(0.0, 1.0), target_count=1):
+    times = struct.pack("<2f", 0.0, 2.0)
+    positions = struct.pack("<9f", 0, 0, 0, 1, 0, 0, 0, 1, 0)
+    deltas = struct.pack("<9f", 0, 0, 1, 0, 0, 1, 0, 0, 1)
+    weight_data = struct.pack("<" + "f" * (2 * target_count), *weights)
+    chunks = [times, positions, deltas, weight_data]
+    offsets = [0]
+    for chunk in chunks:
+        offsets.append(offsets[-1] + len(chunk))
+    blob = b"".join(chunks)
+    views = [
+        {"buffer": 0, "byteOffset": offsets[i], "byteLength": len(chunks[i])}
+        for i in range(len(chunks))
+    ]
+    accessors = [
+        {"bufferView": 0, "componentType": 5126, "count": 2, "type": "SCALAR"},
+        {"bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC3"},
+        {"bufferView": 2, "componentType": 5126, "count": 3, "type": "VEC3"},
+        {"bufferView": 3, "componentType": 5126,
+         "count": 2 * target_count, "type": "SCALAR"},
+    ]
+    document = {
+        "asset": {"version": "2.0"},
+        "buffers": [{"byteLength": len(blob),
+                     "uri": "data:application/octet-stream;base64,"
+                            + base64.b64encode(blob).decode("ascii")}],
+        "bufferViews": views,
+        "accessors": accessors,
+        "meshes": [{"weights": [0.0] * target_count,
+                    "primitives": [{"attributes": {"POSITION": 1},
+                                    "targets": [{"POSITION": 2}
+                                                for _ in range(target_count)]}]}],
+        "nodes": [{"mesh": 0}],
+        "scenes": [{"nodes": [0]}],
+        "animations": [{
+            "samplers": [{"input": 0, "output": 3, "interpolation": "LINEAR"}],
+            "channels": [{"sampler": 0,
+                          "target": {"node": 0, "path": "weights"}}],
+        }],
+    }
+    path = tmp_path / "morph-animation.gltf"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    return path
+
+
+def test_gltf_animation_imports_and_interpolates_morph_weights(tmp_path):
+    path = write_morph_weight_animation(tmp_path, weights=(0.0, 1.0))
+    scene = jugraph.load_gltf_scene(path)
+    clips = jugraph.load_gltf_animations(path, scene)
+    assert len(clips) == 1
+    animator = jugraph.Animator(clips[0], loop=False)
+    animator.seek(1.0)
+    assert scene.root.children[0].morph_weights == pytest.approx([0.5])
+
+
+def test_gltf_animation_imports_multiple_morph_weight_channels(tmp_path):
+    path = write_morph_weight_animation(
+        tmp_path, weights=(0.0, 0.25, 1.0, 0.75), target_count=2
+    )
+    scene = jugraph.load_gltf_scene(path)
+    clips = jugraph.load_gltf_animations(path, scene)
+    animator = jugraph.Animator(clips[0], loop=False)
+    animator.seek(1.0)
+    assert scene.root.children[0].morph_weights == pytest.approx([0.5, 0.5])
+
+
+def test_gltf_animation_rejects_morph_weight_count_mismatch(tmp_path):
+    path = write_morph_weight_animation(tmp_path, weights=(0.0, 1.0))
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["accessors"][3]["count"] = 1
+    path.write_text(json.dumps(document), encoding="utf-8")
+    scene = jugraph.load_gltf_scene(path)
+    with pytest.raises(ValueError, match="output values"):
+        jugraph.load_gltf_animations(path, scene)
+
+
+def test_gltf_animation_rejects_weights_on_node_without_morph_targets(tmp_path):
+    path = write_animated_gltf(tmp_path)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["animations"][0]["channels"][0]["target"]["path"] = "weights"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    scene = jugraph.load_gltf_scene(path)
+    with pytest.raises(ValueError, match="without morph targets"):
+        jugraph.load_gltf_animations(path, scene)
