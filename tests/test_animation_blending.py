@@ -161,5 +161,18 @@ def test_mixer_rejects_mismatched_morph_weight_channels():
     node = jugraph.SceneNode("morph-invalid")
     mixer = jugraph.AnimationMixer()
     mixer.add_layer(make_morph_clip(node, [0.0], [0.0]))
+    mixer.add_layer(make_morph_clip(node, [0.0, 0.0], [1.0, 1.0]))
     with pytest.raises(ValueError, match="matching lengths"):
-        mixer.add_layer(make_morph_clip(node, [0.0, 0.0], [1.0, 1.0]))
+        mixer.evaluate()
+
+
+
+def test_mixer_restores_morph_rest_pose_when_all_layers_fade_out():
+    node = jugraph.SceneNode("morph-restored")
+    node.morph_weights = [0.3]
+    mixer = jugraph.AnimationMixer()
+    layer = mixer.add_layer(make_morph_clip(node, [1.0], [1.0]))
+    mixer.evaluate()
+    layer.fade_to(0.0, 1.0)
+    mixer.update(1.0)
+    assert node.morph_weights == pytest.approx([0.3])

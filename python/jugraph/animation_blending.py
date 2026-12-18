@@ -201,9 +201,9 @@ class AnimationMixer:
                 setattr(node.transform, channel, _copy_vec3(result))
 
             morph_samples = node_values.get("morph_weights", [])
-            if morph_samples:
-                rest = self._rest_morph_weights.get(node, ())
-                count = len(morph_samples[0][1])
+            rest = self._rest_morph_weights.get(node, ())
+            if morph_samples or rest:
+                count = len(morph_samples[0][1]) if morph_samples else len(rest)
                 if any(len(values) != count for _, values in morph_samples):
                     raise ValueError("Blended morph weight channels must have matching lengths")
                 if rest and len(rest) != count:
