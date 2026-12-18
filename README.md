@@ -197,11 +197,9 @@ for mesh in meshes:
 Each glTF mesh primitive is returned as a separate `jugraph.Mesh` in a list.
 Missing normals are generated. This mesh-only API does not construct the scene
 hierarchy or attach materials; use `load_gltf_scene` for those capabilities.
-Sparse accessors, more than four vertex influences, GPU skin deformation, morph
- targets, and non-triangle primitive modes are not supported yet. The importer
+Sparse accessors, more than four vertex influences, morph targets, and non-triangle primitive modes are not supported yet. The importer
 reads `JOINTS_0` and `WEIGHTS_0` (four influences), normalizes positive weights,
-and stores them in native vertex buffers. Scene-level skin skeleton metadata,
-joint references, and inverse-bind matrices are imported by `load_gltf_scene`. Remote buffer URIs are not
+and stores them in native vertex buffers. Scene-level skin skeleton metadata, joint references, and inverse-bind matrices are imported by `load_gltf_scene`. The built-in glTF vertex shader performs GPU skin deformation with up to 64 joints and four vertex influences. Remote buffer URIs are not
 loaded.
 
 ### Scene hierarchy and transforms
@@ -257,9 +255,7 @@ animator.update(delta_seconds)
 ```
 
 A track targets one scene node. Each keyframe may provide position, rotation
-(radians), scale, or any combination. Animation is currently transform-based;
-skeletal rigs, blending, animation events, STEP/CUBICSPLINE interpolation, and
-quaternion-native interpolation remain future work.
+(radians), scale, or any combination. Animation is currently transform-based; animation blending, animation events, STEP/CUBICSPLINE interpolation, and quaternion-native interpolation remain future work. Transform tracks can target glTF joint nodes, which updates the GPU skin palette on the next draw.
 
 ## glTF animation import
 
@@ -275,7 +271,9 @@ animator.update(delta_seconds)
 ```
 
 The importer currently handles LINEAR channels and converts glTF rotation
-quaternions to the runtime's Euler representation. STEP and CUBICSPLINE
+quaternions to the runtime's Euler representation. Channels targeting skin
+joint nodes animate those joints directly; `draw_scene` then recalculates their
+mesh-space joint matrices for GPU deformation each frame. STEP and CUBICSPLINE
 channels are rejected explicitly rather than silently misinterpreted.
 
 ## Roadmap
