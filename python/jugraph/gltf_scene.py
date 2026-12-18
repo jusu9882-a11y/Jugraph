@@ -234,6 +234,20 @@ def _texture_info(value, texture_count, label):
     return GLTFTextureInfo(index, tex_coord)
 
 
+def _morph_weights(values, target_count, label):
+    if values is None:
+        return [0.0] * target_count
+    if not isinstance(values, list) or len(values) != target_count:
+        raise ValueError(f"{label}: weights must contain {target_count} values")
+    try:
+        weights = [float(value) for value in values]
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{label}: weights must be numeric") from exc
+    if not all(math.isfinite(value) for value in weights):
+        raise ValueError(f"{label}: weights must be finite")
+    return weights
+
+
 def load_gltf_scene(path, scene_index=None):
     """Load the selected glTF scene; each node exposes its primitive meshes."""
     source = Path(path)
@@ -307,11 +321,25 @@ def load_gltf_scene(path, scene_index=None):
             ))
         except (TypeError, ValueError) as exc:
             raise ValueError(f"{source}: material {material_index} has invalid PBR factors: {exc}") from exc
-    mesh_map, material_map, cursor = [], [], 0
+    mesh_map, material_map, mesh_morph_weights, cursor = [], [], [], 0
     for mesh_index, mesh_desc in enumerate(document.get("meshes", [])):
         if not isinstance(mesh_desc, dict) or not isinstance(mesh_desc.get("primitives", []), list):
             raise ValueError(f"{source}: mesh {mesh_index} must contain a primitives array")
         primitive_meshes, primitive_materials = [], []
+        target_counts = []
+        for primitive_index, primitive_desc in enumerate(mesh_desc.get("primitives", [])):
+            if not isinstance(primitive_desc, dict):
+                raise ValueError(f"{source}: mesh {mesh_index} primitive {primitive_index} must be an object")
+            targets = primitive_desc.get("targets", [])
+            if not isinstance(targets, list):
+                raise ValueError(f"{source}: mesh {mesh_index} primitive {primitive_index} targets must be an array")
+            target_counts.append(len(targets))
+        target_count = target_counts[0] if target_counts else 0
+        if any(count != target_count for count in target_counts):
+            raise ValueError(f"{source}: mesh {mesh_index} primitives must have matching morph target counts")
+        mesh_morph_weights.append(_morph_weights(
+            mesh_desc.get("weights"), target_count, f"{source}: mesh {mesh_index}"
+        ))
         for primitive_index, primitive in enumerate(mesh_desc.get("primitives", [])):
             if not isinstance(primitive, dict):
                 raise ValueError(f"{source}: mesh {mesh_index} primitive {primitive_index} must be an object")
@@ -366,6 +394,7 @@ def load_gltf_scene(path, scene_index=None):
             if len(node.materials) == 1:
                 node.material = node.materials[0]
             node.gltf_mesh_index = mesh_index
+            node.morph_weights = list(mesh_morph_weights[mesh_index])
         nodes.append(node)
 
     for parent_index, desc in enumerate(descriptors):
