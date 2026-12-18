@@ -251,8 +251,10 @@ returns a new mesh and preserves UVs and skin influence attributes; the source
 mesh is unchanged. This is currently a CPU deformation API. glTF morph-target POSITION/NORMAL
 accessors are imported by `load_gltf_morph_targets`. `load_gltf_scene` also
 imports each glTF mesh's default morph weights onto its scene nodes (using
-zero weights when omitted). Node-specific weight overrides, GPU morph buffers,
-and animated `weights` channels are not yet integrated.
+zero weights when omitted). A node's optional `weights` array overrides those
+mesh defaults, and separate nodes sharing one mesh retain independent weight
+arrays. GPU morph buffers and animated `weights` channels are not yet
+integrated.
 
 ## Keyframe animation
 
