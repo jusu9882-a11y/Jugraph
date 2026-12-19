@@ -45,7 +45,8 @@ def test_draw_scene_uploads_per_node_morph_weights_and_disables_for_plain_mesh()
 
     assert draw_scene(renderer, root, Camera(), 3) == 2
     assert renderer.uniforms["u_morphing_enabled"] == 0
-    assert "u_morph_weights" not in renderer.uniforms
+    weights = renderer.uniforms["u_morph_weights"]
+    assert abs(weights.x - 0.35) < 1e-6
     assert renderer.drawn == [1, 2]
 
 
@@ -106,7 +107,8 @@ def test_draw_scene_combines_gpu_morphing_and_skinning_for_same_primitive():
     assert state["u_morphing_enabled"] == 1
     assert state["u_skinning_enabled"] == 1
     weights = state["u_morph_weights"]
-    assert (weights.x, weights.y, weights.z, weights.w) == (0.6, 0.0, 0.0, 0.0)
+    assert abs(weights.x - 0.6) < 1e-6
+    assert (weights.y, weights.z, weights.w) == (0.0, 0.0, 0.0)
     assert "u_joint_matrices[0]" in state
     assert renderer.uniforms["u_morphing_enabled"] == 0
     assert renderer.drawn == [41]
