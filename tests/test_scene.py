@@ -181,6 +181,7 @@ def test_draw_scene_uploads_material_and_light_uniforms():
         "u_light_direction", "u_light_color", "u_light_intensity",
         "u_ambient_color", "u_ambient_intensity",
         "u_camera_position", "u_base_color", "u_roughness", "u_metallic", "u_emissive_factor",
+        "u_alpha_cutoff", "u_normal_scale", "u_occlusion_strength",
     ]
     assert renderer.calls[-1] == ("draw", (3, 9))
 
