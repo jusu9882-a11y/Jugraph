@@ -102,7 +102,7 @@ def test_draw_scene_binds_material_textures_and_sampler_uniforms():
             pass
 
         def set_uniform_float(self, *args):
-            pass
+            self.calls.append(("float", args[1], args[2]))
 
         def set_uniform_mat4(self, *args):
             pass
@@ -120,6 +120,11 @@ def test_draw_scene_binds_material_textures_and_sampler_uniforms():
     assert draw_scene(renderer, scene.root, Camera(), 1) == 1
     assert renderer.calls == [
         ("sampler", "u_skinning_enabled", 0),
+        ("sampler", "u_alpha_mode", 0),
+        ("float", "u_alpha_cutoff", 0.5),
+        ("sampler", "u_double_sided", 0),
+        ("float", "u_normal_scale", 1.0),
+        ("float", "u_occlusion_strength", 1.0),
         ("sampler", "u_has_base_color_texture", 1),
         ("bind", 10, 0), ("sampler", "u_base_color_texture", 0),
         ("sampler", "u_has_metallic_roughness_texture", 0),

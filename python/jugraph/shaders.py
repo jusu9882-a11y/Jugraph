@@ -81,13 +81,26 @@ uniform bool u_has_metallic_roughness_texture;
 uniform bool u_has_normal_texture;
 uniform bool u_has_occlusion_texture;
 uniform bool u_has_emissive_texture;
+uniform int u_alpha_mode; // 0 = OPAQUE, 1 = MASK, 2 = BLEND
+uniform float u_alpha_cutoff;
+uniform bool u_double_sided;
+uniform float u_normal_scale;
+uniform float u_occlusion_strength;
 
 vec3 srgb_to_linear(vec3 value) {
-    return pow(max(value, vec3(0.0)), vec3(2.2));
+    value = max(value, vec3(0.0));
+    bvec3 cutoff = lessThanEqual(value, vec3(0.04045));
+    vec3 low = value / 12.92;
+    vec3 high = pow((value + 0.055) / 1.055, vec3(2.4));
+    return mix(high, low, cutoff);
 }
 
 vec3 linear_to_srgb(vec3 value) {
-    return pow(max(value, vec3(0.0)), vec3(1.0 / 2.2));
+    value = max(value, vec3(0.0));
+    bvec3 cutoff = lessThanEqual(value, vec3(0.0031308));
+    vec3 low = value * 12.92;
+    vec3 high = 1.055 * pow(value, vec3(1.0 / 2.4)) - 0.055;
+    return mix(high, low, cutoff);
 }
 
 void main() {
@@ -97,6 +110,9 @@ void main() {
         base.rgb *= srgb_to_linear(texel.rgb);
         base.a *= texel.a;
     }
+
+    if (u_alpha_mode == 0) base.a = 1.0;
+    if (u_alpha_mode == 1 && base.a < u_alpha_cutoff) discard;
 
     float roughness = u_roughness;
     float metallic = u_metallic;
@@ -117,13 +133,17 @@ void main() {
         vec3 tangent = normalize(dp1 * duv2.y - dp2 * duv1.y);
         vec3 bitangent = normalize(-dp1 * duv2.x + dp2 * duv1.x);
         vec3 mapped = texture(u_normal_texture, v_uv).xyz * 2.0 - 1.0;
+        mapped.xy *= u_normal_scale;
         normal = normalize(mat3(tangent, bitangent, normal) * mapped);
     }
 
     float occlusion = 1.0;
     if (u_has_occlusion_texture) {
-        occlusion = texture(u_occlusion_texture, v_uv).r;
+        float sampled_occlusion = texture(u_occlusion_texture, v_uv).r;
+        occlusion = mix(1.0, sampled_occlusion, u_occlusion_strength);
     }
+
+    if (u_double_sided && !gl_FrontFacing) normal = -normal;
 
     vec3 light_dir = normalize(-u_light_direction);
     vec3 view_dir = normalize(u_camera_position - v_world_position);

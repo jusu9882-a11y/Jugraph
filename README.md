@@ -397,3 +397,23 @@ are not implemented.
 ### Combined GPU morphing and skeletal skinning
 
 The built-in glTF vertex shader applies up to four weighted POSITION/NORMAL morph-target deltas before applying the vertex's four weighted joint matrices. A skinned character primitive can therefore use blend shapes and skeletal animation in the same draw call. `draw_scene` uploads the node's morph weights and skin joint palette independently. This path supports up to four morph targets per primitive and 64 joints per skin; TANGENT morph deltas and additional vertex influence sets remain unsupported.
+
+
+### glTF PBR material compliance update
+
+The built-in metallic-roughness shader uses the piecewise sRGB transfer functions
+for base-colour/emissive texture decoding and output encoding. Imported material
+state includes `alphaMode` (`OPAQUE`, `MASK`, or `BLEND`), `alphaCutoff`,
+`doubleSided`, normal-texture `scale`, and occlusion-texture `strength`.
+The shader forces opaque alpha, discards masked fragments below the cutoff,
+flips normals for back-facing fragments on double-sided materials, scales
+normal-map XY, and blends occlusion strength against full visibility.
+
+For `BLEND` materials the shader outputs the computed base alpha, but the
+application must enable the appropriate OpenGL blending state and sort transparent
+draws; JUGRAPH's current renderer does not yet manage transparent sorting or
+blend/depth-write state automatically. Double-sided materials require face
+culling to be disabled by the application if its OpenGL state enables culling.
+This is a material-compliance improvement, not a claim of full Khronos glTF
+conformance; image-based lighting, punctual-light extensions, texture transforms,
+and compressed texture formats remain future work.

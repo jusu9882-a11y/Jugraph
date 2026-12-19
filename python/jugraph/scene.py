@@ -327,6 +327,24 @@ def draw_scene(
                         shader_id, "u_emissive_factor",
                         getattr(material, "emissive_factor", Vec3()),
                     )
+                    alpha_mode = getattr(material, "alpha_mode", "OPAQUE")
+                    renderer.set_uniform_int(
+                        shader_id, "u_alpha_mode",
+                        {"OPAQUE": 0, "MASK": 1, "BLEND": 2}.get(alpha_mode, 0),
+                    )
+                    renderer.set_uniform_float(
+                        shader_id, "u_alpha_cutoff", getattr(material, "alpha_cutoff", 0.5)
+                    )
+                    renderer.set_uniform_int(
+                        shader_id, "u_double_sided", int(getattr(material, "double_sided", False))
+                    )
+                    renderer.set_uniform_float(
+                        shader_id, "u_normal_scale", getattr(material, "normal_scale", 1.0)
+                    )
+                    renderer.set_uniform_float(
+                        shader_id, "u_occlusion_strength",
+                        getattr(material, "occlusion_strength", 1.0),
+                    )
                     texture_uniforms = (
                         ("base_color", "u_base_color_texture", "u_has_base_color_texture"),
                         ("metallic_roughness", "u_metallic_roughness_texture", "u_has_metallic_roughness_texture"),

@@ -23,3 +23,14 @@ def test_create_gltf_shader_delegates_to_renderer():
             return 42
 
     assert jugraph.create_gltf_shader(FakeRenderer()) == 42
+
+
+
+def test_builtin_gltf_shader_uses_spec_srgb_transfer_and_material_controls():
+    fragment = jugraph.GLTF_FRAGMENT_SHADER
+    assert "0.04045" in fragment and "12.92" in fragment
+    assert "2.4" in fragment and "0.0031308" in fragment
+    assert "u_alpha_cutoff" in fragment and "discard;" in fragment
+    assert "u_double_sided && !gl_FrontFacing" in fragment
+    assert "mapped.xy *= u_normal_scale" in fragment
+    assert "mix(1.0, sampled_occlusion, u_occlusion_strength)" in fragment

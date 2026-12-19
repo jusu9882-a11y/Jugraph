@@ -48,6 +48,11 @@ class GLTFMaterial(Material):
     emissive_texture: object = None
     emissive_factor: Vec3 = field(default_factory=Vec3)
     gpu_texture_ids: dict = field(default_factory=dict)
+    alpha_mode: str = "OPAQUE"
+    alpha_cutoff: float = 0.5
+    double_sided: bool = False
+    normal_scale: float = 1.0
+    occlusion_strength: float = 1.0
 
 
 @dataclass
@@ -312,15 +317,44 @@ def load_gltf_scene(path, scene_index=None):
             emissive = Vec3(*(float(value) for value in emissive))
             if not all(math.isfinite(value) for value in (emissive.x, emissive.y, emissive.z)):
                 raise ValueError("emissiveFactor values must be finite")
-            materials.append(GLTFMaterial(
+            if not all(math.isfinite(value) and 0.0 <= value <= 1.0 for value in color):
+                raise ValueError("baseColorFactor values must be finite and between 0 and 1")
+            if not math.isfinite(roughness) or not 0.0 <= roughness <= 1.0:
+                raise ValueError("roughnessFactor must be between 0 and 1")
+            if not math.isfinite(metallic) or not 0.0 <= metallic <= 1.0:
+                raise ValueError("metallicFactor must be between 0 and 1")
+            alpha_mode = material_desc.get("alphaMode", "OPAQUE")
+            if alpha_mode not in ("OPAQUE", "MASK", "BLEND"):
+                raise ValueError("alphaMode must be OPAQUE, MASK, or BLEND")
+            alpha_cutoff = float(material_desc.get("alphaCutoff", 0.5))
+            if not math.isfinite(alpha_cutoff) or not 0.0 <= alpha_cutoff <= 1.0:
+                raise ValueError("alphaCutoff must be between 0 and 1")
+            double_sided = material_desc.get("doubleSided", False)
+            if not isinstance(double_sided, bool):
+                raise ValueError("doubleSided must be a boolean")
+            normal_desc = material_desc.get("normalTexture")
+            occlusion_desc = material_desc.get("occlusionTexture")
+            normal_scale = float(normal_desc.get("scale", 1.0)) if normal_desc is not None else 1.0
+            occlusion_strength = float(occlusion_desc.get("strength", 1.0)) if occlusion_desc is not None else 1.0
+            if not math.isfinite(normal_scale) or normal_scale < 0.0:
+                raise ValueError("normalTexture scale must be finite and non-negative")
+            if not math.isfinite(occlusion_strength) or not 0.0 <= occlusion_strength <= 1.0:
+                raise ValueError("occlusionTexture strength must be between 0 and 1")
+            material = GLTFMaterial(
                 Vec4(*color), roughness, metallic,
                 _texture_info(pbr.get("baseColorTexture"), len(textures), f"{source}: material {material_index} baseColorTexture"),
                 _texture_info(pbr.get("metallicRoughnessTexture"), len(textures), f"{source}: material {material_index} metallicRoughnessTexture"),
-                _texture_info(material_desc.get("normalTexture"), len(textures), f"{source}: material {material_index} normalTexture"),
-                _texture_info(material_desc.get("occlusionTexture"), len(textures), f"{source}: material {material_index} occlusionTexture"),
+                _texture_info(normal_desc, len(textures), f"{source}: material {material_index} normalTexture"),
+                _texture_info(occlusion_desc, len(textures), f"{source}: material {material_index} occlusionTexture"),
                 _texture_info(material_desc.get("emissiveTexture"), len(textures), f"{source}: material {material_index} emissiveTexture"),
                 emissive,
-            ))
+            )
+            material.alpha_mode = alpha_mode
+            material.alpha_cutoff = alpha_cutoff
+            material.double_sided = double_sided
+            material.normal_scale = normal_scale
+            material.occlusion_strength = occlusion_strength
+            materials.append(material)
         except (TypeError, ValueError) as exc:
             raise ValueError(f"{source}: material {material_index} has invalid PBR factors: {exc}") from exc
     mesh_map, material_map, mesh_morph_map, mesh_morph_weights, cursor = [], [], [], [], 0
